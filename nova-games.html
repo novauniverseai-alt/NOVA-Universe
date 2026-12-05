@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NOVA Games — AI Powered Arcade | NOVA UNIVERSE</title>
+<style>
+  :root{
+    --bg-0:#05060c;
+    --bg-1:#0a0d1a;
+    --stroke:rgba(255,255,255,.08);
+    --stroke-2:rgba(255,255,255,.14);
+    --txt:#e8ecf7;
+    --muted:#8b93ab;
+    --accent:#7c5cff;
+    --accent-2:#22d3ee;
+    --accent-3:#ff4d8d;
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{height:100%;}
+  body{
+    font-family:'Inter','SF Pro Display',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+    background:var(--bg-0);
+    color:var(--txt);
+    min-height:100vh;
+    overflow-x:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  /* Animated background */
+  .bg-fx{
+    position:fixed;inset:0;z-index:-1;overflow:hidden;
+    background:
+      radial-gradient(1200px 800px at 15% -10%, rgba(124,92,255,.22), transparent 60%),
+      radial-gradient(1000px 700px at 90% 10%, rgba(34,211,238,.15), transparent 60%),
+      radial-gradient(900px 700px at 50% 110%, rgba(255,77,141,.14), transparent 60%),
+      linear-gradient(180deg, var(--bg-0), var(--bg-1));
+  }
+  .bg-fx::before{
+    content:"";position:absolute;inset:-2px;
+    background-image:
+      linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
+    background-size:56px 56px;
+    mask-image:radial-gradient(circle at 50% 40%, black, transparent 75%);
+    -webkit-mask-image:radial-gradient(circle at 50% 40%, black, transparent 75%);
+  }
+  .orb{
+    position:absolute;border-radius:50%;filter:blur(90px);opacity:.55;
+    animation:float 18s ease-in-out infinite;
+  }
+  .orb.a{width:420px;height:420px;background:#7c5cff;top:-120px;left:-100px;}
+  .orb.b{width:360px;height:360px;background:#22d3ee;top:20%;right:-120px;animation-delay:-6s;}
+  .orb.c{width:400px;height:400px;background:#ff4d8d;bottom:-140px;left:30%;animation-delay:-12s;}
+  @keyframes float{
+    0%,100%{transform:translate3d(0,0,0) scale(1);}
+    50%{transform:translate3d(40px,-30px,0) scale(1.08);}
+  }
+
+  .wrap{max-width:1320px;margin:0 auto;padding:28px 24px 80px;}
+
+  /* Header */
+  header.top{
+    display:flex;align-items:center;justify-content:space-between;
+    gap:20px;padding:14px 20px;
+    background:linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02));
+    border:1px solid var(--stroke);
+    border-radius:20px;
+    backdrop-filter:blur(18px);
+    -webkit-backdrop-filter:blur(18px);
+    position:sticky;top:16px;z-index:50;
+    box-shadow:0 20px 40px -20px rgba(0,0,0,.7);
+  }
+  .brand{display:flex;align-items:center;gap:14px;}
+  .logo{
+    width:44px;height:44px;border-radius:14px;position:relative;
+    background:conic-gradient(from 200deg, #7c5cff, #22d3ee, #ff4d8d, #7c5cff);
+    display:grid;place-items:center;
+    box-shadow:0 0 30px rgba(124,92,255,.55), inset 0 0 0 1px rgba(255,255,255,.2);
+  }
+  .logo::after{
+    content:"";position:absolute;inset:3px;border-radius:11px;background:#0a0d1a;
+  }
+  .logo svg{position:relative;z-index:1;width:22px;height:22px;color:#fff;}
+  .brand-text h1{
+    font-size:18px;font-weight:800;letter-spacing:.5px;
+    background:linear-gradient(90deg,#fff,#a8b3d4);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .brand-text p{font-size:11px;color:var(--muted);letter-spacing:2.4px;text-transform:uppercase;font-weight:600;}
+
+  .nav{display:flex;align-items:center;gap:8px;}
+  .nav a{
+    color:var(--muted);text-decoration:none;font-size:13.5px;font-weight:600;
+    padding:10px 14px;border-radius:10px;transition:.25s;
+    display:flex;align-items:center;gap:8px;
+  }
+  .nav a:hover{color:#fff;background:rgba(255,255,255,.06);}
+  .nav a svg{width:16px;height:16px;}
+
+  .status{
+    display:flex;align-items:center;gap:8px;
+    padding:8px 14px;border-radius:100px;font-size:12px;font-weight:600;
+    background:rgba(74,222,128,.1);color:#86efac;border:1px solid rgba(74,222,128,.25);
+  }
+  .dot{width:7px;height:7px;border-radius:50%;background:#4ade80;box-shadow:0 0 10px #4ade80;animation:pulse 1.8s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.35;}}
+
+  /* Hero */
+  .hero{text-align:center;padding:70px 20px 46px;}
+  .badge{
+    display:inline-flex;align-items:center;gap:8px;
+    padding:7px 14px;border-radius:100px;font-size:12px;font-weight:600;
+    color:#c7d0ff;background:rgba(124,92,255,.1);
+    border:1px solid rgba(124,92,255,.3);letter-spacing:.4px;
+    margin-bottom:22px;
+  }
+  .badge svg{width:14px;height:14px;}
+  .hero h2{
+    font-size:clamp(34px,5.4vw,62px);
+    font-weight:900;letter-spacing:-1.6px;line-height:1.05;
+    background:linear-gradient(120deg,#fff 20%, #a8b3d4 60%, #7c5cff 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    margin-bottom:18px;
+  }
+  .hero p{max-width:720px;margin:0 auto;color:var(--muted);font-size:16px;line-height:1.7;}
+  .hero p b{color:#c7d0ff;font-weight:700;}
+
+  /* Section header */
+  .sec-head{
+    display:flex;align-items:center;justify-content:space-between;
+    margin:22px 0 26px;padding:0 4px;
+  }
+  .sec-head h3{
+    font-size:14px;letter-spacing:2.6px;text-transform:uppercase;
+    color:var(--muted);font-weight:700;display:flex;align-items:center;gap:10px;
+  }
+  .sec-head h3 svg{width:16px;height:16px;color:var(--accent);}
+  .sec-head .count{
+    font-size:12px;color:var(--muted);font-weight:600;
+    padding:6px 12px;border-radius:100px;background:rgba(255,255,255,.04);
+    border:1px solid var(--stroke);
+  }
+
+  /* Cards grid */
+  .grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(340px,1fr));
+    gap:22px;
+  }
+
+  .card{
+    position:relative;
+    background:linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.015));
+    border:1px solid var(--stroke);
+    border-radius:24px;
+    padding:26px 24px 22px;
+    overflow:hidden;
+    cursor:pointer;
+    transition:transform .4s cubic-bezier(.2,.8,.2,1), border-color .3s, box-shadow .4s;
+    isolation:isolate;
+    display:flex;
+    flex-direction:column;
+  }
+  .card::before{
+    content:"";position:absolute;inset:0;border-radius:24px;pointer-events:none;
+    background:radial-gradient(600px 200px at 50% -10%, var(--card-glow, rgba(124,92,255,.35)), transparent 70%);
+    opacity:.55;transition:opacity .35s;
+  }
+  .card::after{
+    content:"";position:absolute;top:0;left:12%;right:12%;height:1px;
+    background:linear-gradient(90deg, transparent, rgba(255,255,255,.5), transparent);
+    opacity:.5;
+  }
+  .card:hover{
+    transform:translateY(-6px);
+    border-color:var(--stroke-2);
+    box-shadow:0 30px 60px -25px rgba(0,0,0,.85), 0 0 0 1px rgba(255,255,255,.03);
+  }
+  .card:hover::before{opacity:.9;}
+
+  .card-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:18px;}
+  .icon-box{
+    width:60px;height:60px;border-radius:18px;display:grid;place-items:center;
+    background:linear-gradient(135deg, var(--c1), var(--c2));
+    box-shadow:0 12px 30px -10px var(--c1), inset 0 0 0 1px rgba(255,255,255,.18);
+    position:relative;
+  }
+  .icon-box svg{width:30px;height:30px;color:#fff;filter:drop-shadow(0 2px 4px rgba(0,0,0,.3));}
+  .icon-box::after{
+    content:"";position:absolute;inset:0;border-radius:18px;
+    background:linear-gradient(135deg, rgba(255,255,255,.35), transparent 55%);
+    pointer-events:none;
+  }
+
+  .tag{
+    font-size:10.5px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;
+    padding:6px 10px;border-radius:8px;
+    background:rgba(255,255,255,.06);border:1px solid var(--stroke);
+    color:var(--muted);
+  }
+
+  .card h4{font-size:22px;font-weight:800;letter-spacing:-.4px;margin-bottom:6px;}
+  .card .desc{font-size:13.5px;color:var(--muted);line-height:1.6;margin-bottom:20px;}
+
+  .models-label{
+    font-size:10.5px;letter-spacing:1.4px;text-transform:uppercase;
+    color:var(--muted);font-weight:700;margin-bottom:10px;
+    display:flex;align-items:center;gap:7px;
+  }
+  .models-label svg{width:12px;height:12px;color:var(--accent-2);}
+  .models-label b{color:#7dd3fc;font-weight:800;letter-spacing:1.6px;}
+
+  .models{display:flex;flex-direction:column;gap:7px;margin-bottom:22px;flex:1;}
+  .model{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:9px 12px;border-radius:11px;
+    background:rgba(255,255,255,.03);
+    border:1px solid var(--stroke);
+    font-size:12.5px;
+    transition:.25s;
+  }
+  .card:hover .model{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.1);}
+  .model-name{
+    display:flex;align-items:center;gap:9px;
+    font-family:'JetBrains Mono','SF Mono',ui-monospace,monospace;
+    font-weight:600;color:#cbd5f5;font-size:11.5px;
+  }
+  .chip{width:8px;height:8px;border-radius:50%;background:var(--c1);box-shadow:0 0 8px var(--c1);}
+  .model:nth-child(2) .chip{background:var(--c2);box-shadow:0 0 8px var(--c2);}
+  .model:nth-child(3) .chip{background:var(--accent-3);box-shadow:0 0 8px var(--accent-3);}
+  .lv{
+    font-size:10px;font-weight:800;letter-spacing:.8px;
+    padding:3px 8px;border-radius:6px;
+    background:rgba(255,255,255,.06);color:var(--muted);
+  }
+  .lv.lite{color:#86efac;background:rgba(74,222,128,.1);}
+  .lv.med{color:#fbbf24;background:rgba(251,191,36,.1);}
+  .lv.max{color:#ff7ba0;background:rgba(255,77,141,.12);}
+
+  .play-btn{
+    display:flex;align-items:center;justify-content:center;gap:10px;
+    width:100%;padding:14px;border-radius:14px;border:none;
+    font-size:14px;font-weight:700;letter-spacing:.3px;color:#fff;
+    background:linear-gradient(135deg, var(--c1), var(--c2));
+    cursor:pointer;transition:.3s;
+    box-shadow:0 14px 30px -12px var(--c1);
+    font-family:inherit;
+  }
+  .play-btn svg{width:16px;height:16px;transition:transform .3s;}
+  .play-btn:hover{transform:translateY(-2px);box-shadow:0 18px 38px -12px var(--c1);}
+  .play-btn:hover svg{transform:translateX(3px);}
+  .play-btn:active{transform:translateY(0);}
+
+  /* ============ BENCHMARK SECTION ============ */
+  .bench-section{
+    margin-top:80px;
+  }
+
+  .bench-wrap{
+    background:linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.012));
+    border:1px solid var(--stroke);
+    border-radius:26px;
+    overflow:hidden;
+    box-shadow:0 30px 60px -30px rgba(0,0,0,.7);
+  }
+
+  /* Table head */
+  .bench-table{
+    width:100%;
+    border-collapse:collapse;
+  }
+
+  .bench-table thead th{
+    padding:18px 22px;
+    font-size:10.5px;
+    letter-spacing:2px;
+    text-transform:uppercase;
+    font-weight:800;
+    color:var(--muted);
+    text-align:left;
+    border-bottom:1px solid var(--stroke);
+    background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.01));
+    white-space:nowrap;
+  }
+  .bench-table thead th:first-child{padding-left:28px;}
+  .bench-table thead th:last-child{text-align:right;padding-right:28px;}
+  .bench-table thead th.center{text-align:center;}
+
+  /* Rows */
+  .bench-table tbody tr{
+    border-bottom:1px solid rgba(255,255,255,.045);
+    transition:background .25s;
+  }
+  .bench-table tbody tr:last-child{border-bottom:none;}
+  .bench-table tbody tr:hover{background:rgba(124,92,255,.06);}
+
+  .bench-table tbody td{
+    padding:16px 22px;
+    font-size:13.5px;
+    vertical-align:middle;
+  }
+  .bench-table tbody td:first-child{padding-left:28px;}
+  .bench-table tbody td:last-child{text-align:right;padding-right:28px;}
+
+  /* Group row */
+  .bench-table tr.group-row td{
+    padding:16px 28px 10px;
+    font-size:11px;
+    letter-spacing:2.4px;
+    text-transform:uppercase;
+    font-weight:800;
+    color:transparent;
+    background:linear-gradient(180deg, rgba(255,255,255,.02), transparent);
+    position:relative;
+  }
+  .bench-table tr.group-row:hover{background:linear-gradient(180deg, rgba(255,255,255,.02), transparent);}
+
+  .group-label{
+    display:inline-flex;
+    align-items:center;
+    gap:10px;
+    color:var(--g-color, var(--accent));
+  }
+  .group-label .g-dot{
+    width:9px;height:9px;border-radius:50%;
+    background:var(--g-color, var(--accent));
+    box-shadow:0 0 12px var(--g-color, var(--accent));
+  }
+
+  /* Model cell */
+  .model-cell{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    font-family:'JetBrains Mono','SF Mono',ui-monospace,monospace;
+    font-weight:600;
+    color:#dbe3f7;
+    font-size:12.5px;
+    letter-spacing:-.2px;
+  }
+  .model-cell .rank{
+    width:24px;
+    height:24px;
+    border-radius:7px;
+    display:grid;
+    place-items:center;
+    font-size:10.5px;
+    font-weight:800;
+    background:rgba(255,255,255,.05);
+    border:1px solid var(--stroke);
+    color:var(--muted);
+    flex-shrink:0;
+    font-family:'Inter',sans-serif;
+  }
+
+  /* Bar cell */
+  .bar-cell{
+    width:100%;
+    min-width:220px;
+  }
+
+  .bar{
+    position:relative;
+    height:10px;
+    background:rgba(255,255,255,.045);
+    border-radius:100px;
+    overflow:hidden;
+    border:1px solid rgba(255,255,255,.06);
+  }
+  .bar-fill{
+    position:absolute;
+    top:0;left:0;bottom:0;
+    border-radius:100px;
+    background:linear-gradient(90deg, var(--b1), var(--b2));
+    box-shadow:0 0 18px -2px var(--b2);
+    width:0;
+    transition:width 1.4s cubic-bezier(.2,.8,.2,1);
+  }
+  .bar-fill::after{
+    content:"";
+    position:absolute;
+    inset:0;
+    background:linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent);
+    opacity:.4;
+    animation:shimmer 2.6s linear infinite;
+  }
+  @keyframes shimmer{
+    0%{transform:translateX(-100%);}
+    100%{transform:translateX(100%);}
+  }
+
+  /* Score cell */
+  .score-cell{
+    font-family:'JetBrains Mono','SF Mono',ui-monospace,monospace;
+    font-weight:800;
+    font-size:15px;
+    color:#fff;
+    letter-spacing:-.4px;
+    white-space:nowrap;
+  }
+  .score-cell .pct{
+    font-size:11px;
+    color:var(--muted);
+    margin-left:2px;
+    font-weight:600;
+  }
+
+  /* Tier badge */
+  .tier{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    font-size:9.5px;
+    font-weight:800;
+    letter-spacing:1.1px;
+    text-transform:uppercase;
+    padding:4px 9px;
+    border-radius:7px;
+    white-space:nowrap;
+  }
+  .tier.lite{color:#86efac;background:rgba(74,222,128,.1);border:1px solid rgba(74,222,128,.22);}
+  .tier.med{color:#fbbf24;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.22);}
+  .tier.max{color:#ff7ba0;background:rgba(255,77,141,.12);border:1px solid rgba(255,77,141,.25);}
+
+  /* Bench footer stats */
+  .bench-foot{
+    display:flex;
+    flex-wrap:wrap;
+    gap:0;
+    border-top:1px solid var(--stroke);
+    background:linear-gradient(180deg, rgba(255,255,255,.02), transparent);
+  }
+  .bf-stat{
+    flex:1;
+    min-width:180px;
+    padding:22px 26px;
+    border-right:1px solid var(--stroke);
+  }
+  .bf-stat:last-child{border-right:none;}
+  .bf-stat .label{
+    font-size:10px;
+    letter-spacing:2px;
+    text-transform:uppercase;
+    font-weight:800;
+    color:var(--muted);
+    margin-bottom:8px;
+  }
+  .bf-stat .value{
+    font-size:24px;
+    font-weight:900;
+    letter-spacing:-.8px;
+    font-family:'JetBrains Mono',ui-monospace,monospace;
+    background:linear-gradient(120deg,#fff,#a8b3d4);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .bf-stat .value small{
+    font-size:12px;
+    font-weight:600;
+    color:var(--muted);
+    -webkit-text-fill-color:var(--muted);
+    margin-left:3px;
+  }
+
+  /* Footer */
+  footer{
+    margin-top:60px;padding:26px 20px;text-align:center;
+    border-top:1px solid var(--stroke);
+    color:var(--muted);font-size:12.5px;
+    line-height:1.8;
+  }
+  footer b{
+    background:linear-gradient(90deg,#7c5cff,#22d3ee);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  footer .universe{
+    display:inline-flex;align-items:center;gap:6px;
+    font-size:11px;letter-spacing:2.4px;text-transform:uppercase;
+    color:#7dd3fc;font-weight:700;margin-bottom:6px;
+  }
+  footer .universe svg{width:12px;height:12px;}
+
+  /* ============ FULLSCREEN GAME VIEW ============ */
+  .game-view{
+    position:fixed;inset:0;z-index:9999;
+    background:#05060c;
+    display:none;
+    opacity:0;
+    transition:opacity .35s ease;
+  }
+  .game-view.open{display:block;opacity:1;}
+
+  .game-view iframe{
+    width:100vw;height:100vh;
+    border:none;display:block;background:#05060c;
+  }
+
+  .game-loading{
+    position:absolute;inset:0;
+    display:grid;place-items:center;
+    background:#05060c;z-index:2;
+    transition:opacity .35s;
+  }
+  .game-loading.hide{opacity:0;pointer-events:none;}
+  .spinner{
+    width:52px;height:52px;border-radius:50%;
+    border:3px solid rgba(124,92,255,.2);
+    border-top-color:#7c5cff;
+    animation:spin .9s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  .close-game{
+    position:fixed;
+    top:16px;right:16px;
+    z-index:10000;
+    width:42px;height:42px;
+    border-radius:50%;
+    display:grid;place-items:center;
+    background:rgba(10,13,26,.75);
+    border:1px solid rgba(255,255,255,.15);
+    color:#e8ecf7;
+    cursor:pointer;
+    backdrop-filter:blur(14px);
+    -webkit-backdrop-filter:blur(14px);
+    transition:.25s cubic-bezier(.2,.8,.2,1);
+    box-shadow:0 10px 30px -8px rgba(0,0,0,.8);
+    opacity:0;
+    transform:scale(.8);
+    pointer-events:none;
+  }
+  .game-view.open .close-game{
+    opacity:1;
+    transform:scale(1);
+    pointer-events:auto;
+    transition-delay:.15s;
+  }
+  .close-game:hover{
+    background:rgba(255,77,141,.9);
+    border-color:rgba(255,77,141,1);
+    transform:scale(1.08) rotate(90deg);
+    box-shadow:0 0 30px rgba(255,77,141,.6);
+  }
+  .close-game svg{width:18px;height:18px;}
+
+  .esc-hint{
+    position:fixed;
+    bottom:16px;right:16px;
+    z-index:10000;
+    font-size:11px;
+    font-family:'JetBrains Mono',ui-monospace,monospace;
+    color:rgba(255,255,255,.45);
+    letter-spacing:1.4px;
+    padding:6px 12px;
+    background:rgba(10,13,26,.6);
+    border:1px solid rgba(255,255,255,.08);
+    border-radius:100px;
+    backdrop-filter:blur(10px);
+    -webkit-backdrop-filter:blur(10px);
+    opacity:0;
+    transition:opacity .35s;
+    pointer-events:none;
+  }
+  .game-view.open .esc-hint{opacity:1;transition-delay:.6s;}
+
+  /* Responsive */
+  @media (max-width:900px){
+    .bench-table thead th.hide-mobile,
+    .bench-table tbody td.hide-mobile{display:none;}
+    .bar-cell{min-width:140px;}
+  }
+  @media (max-width:760px){
+    .nav a span{display:none;}
+    .nav a{padding:10px;}
+    .brand-text p{display:none;}
+    .status span{display:none;}
+    .status{padding:8px;}
+    .hero{padding:44px 8px 30px;}
+    .wrap{padding:16px 14px 60px;}
+    header.top{padding:12px 14px;}
+    .close-game{width:38px;height:38px;top:12px;right:12px;}
+    .esc-hint{display:none;}
+
+    .bench-table thead th,
+    .bench-table tbody td{padding:12px 14px;}
+    .bench-table thead th:first-child,
+    .bench-table tbody td:first-child{padding-left:16px;}
+    .bench-table thead th:last-child,
+    .bench-table tbody td:last-child{padding-right:16px;}
+    .model-cell{font-size:10.5px;gap:8px;}
+    .model-cell .rank{width:20px;height:20px;font-size:9px;}
+    .score-cell{font-size:13px;}
+    .bar-cell{min-width:80px;}
+    .bf-stat{padding:16px 18px;min-width:140px;}
+    .bf-stat .value{font-size:20px;}
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-fx">
+  <div class="orb a"></div>
+  <div class="orb b"></div>
+  <div class="orb c"></div>
+</div>
+
+<div class="wrap">
+
+  <!-- HEADER -->
+  <header class="top">
+    <div class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2 4 6v6c0 5 3.4 9.4 8 10 4.6-.6 8-5 8-10V6l-8-4Z"/>
+          <path d="M9 12l2 2 4-4"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>NOVA GAMES</h1>
+        <p>NOVA UNIVERSE · AI ARCADE HUB</p>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <a href="#">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 3l9 6.5V20a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9.5Z"/></svg>
+        <span>Главная</span>
+      </a>
+      <a href="#">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span>Проекты</span>
+      </a>
+      <a href="#benchmark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 6-6"/></svg>
+        <span>Бенчмарк</span>
+      </a>
+    </nav>
+
+    <div class="status">
+      <span class="dot"></span>
+      <span>Модели NOVA UNIVERSE онлайн</span>
+    </div>
+  </header>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="badge">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.9 5.8H20l-4.9 3.6 1.9 5.8-5-3.6-5 3.6 1.9-5.8L4 8.8h6.1L12 3Z"/></svg>
+      Powered by NOVA UNIVERSE
+    </div>
+    <h2>Собственные ИИ-модели<br>NOVA UNIVERSE в каждой игре</h2>
+    <p>Все игровые противники — это <b>собственные нейросетевые модели NOVA UNIVERSE</b>, обученные специально для каждого проекта. Три уровня сложности, адаптивная стратегия и живой стиль игры.</p>
+  </section>
+
+  <!-- SECTION HEAD -->
+  <div class="sec-head">
+    <h3>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      Доступные проекты
+    </h3>
+    <span class="count">3 проекта · 9 моделей NOVA UNIVERSE</span>
+  </div>
+
+  <!-- CARDS -->
+  <div class="grid">
+
+    <!-- NOVA CHESS -->
+    <article class="card" style="--c1:#7c5cff;--c2:#22d3ee;--card-glow:rgba(124,92,255,.35);" data-file="chess.html" data-name="NOVA Chess v1.0">
+      <div class="card-head">
+        <div class="icon-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 21h8"/>
+            <path d="M10 21v-3h4v3"/>
+            <path d="M9 18c0-2 1-3 1-5 0-1.5-1-2-1-3.5 0-1.4 1.3-2.5 3-2.5s3 1.1 3 2.5c0 1.5-1 2-1 3.5 0 2 1 3 1 5"/>
+            <circle cx="12" cy="4" r="2"/>
+          </svg>
+        </div>
+        <span class="tag">Strategy · AI</span>
+      </div>
+      <h4>NOVA Chess</h4>
+      <p class="desc">Шахматы против нейросетевых движков <b style="color:#c7d0ff">NOVA UNIVERSE</b>. Минимакс с обученной эвристикой на трёх уровнях.</p>
+
+      <div class="models-label">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="4"/></svg>
+        Модели <b>NOVA UNIVERSE</b>
+      </div>
+      <div class="models">
+        <div class="model"><span class="model-name"><i class="chip"></i>Nova-Chess-Lite-Player</span><span class="lv lite">LITE</span></div>
+        <div class="model"><span class="model-name"><i class="chip"></i>Nova-Chess-Medium-Player</span><span class="lv med">MEDIUM</span></div>
+        <div class="model"><span class="model-name"><i class="chip"></i>Nova-Chess-Max-Player</span><span class="lv max">MAX</span></div>
+      </div>
+
+      <button class="play-btn">
+        Играть на весь экран
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </button>
+    </article>
+
+    <!-- NOVA DINOSAUR -->
+    <article class="card" style="--c1:#4ade80;--c2:#22d3ee;--card-glow:rgba(74,222,128,.3);" data-file="nova-dino.html" data-name="NOVA Dinosaur">
+      <div class="card-head">
+        <div class="icon-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 20h18"/>
+            <path d="M10 20v-4h4v4"/>
+            <path d="M8 16c0-3 2-5 5-5h3l2-3-1-2 2-1 1 3-2 3 2 3h-3"/>
+            <circle cx="14" cy="9" r=".6" fill="currentColor"/>
+            <path d="M6 16l-2 2"/>
+          </svg>
+        </div>
+        <span class="tag">Arcade · Endless</span>
+      </div>
+      <h4>NOVA Dinosaur</h4>
+      <p class="desc">Классический раннер с динозавриком. Препятствия генерирует и адаптирует под твой стиль <b style="color:#c7d0ff">NOVA UNIVERSE AI</b>.</p>
+
+      <div class="models-label">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="4"/></svg>
+        Модели <b>NOVA UNIVERSE</b>
+      </div>
+      <div class="models">
+        <div class="model"><span class="model-name"><i class="chip"></i>Nova-Dino-Lite-Player</span><span class="lv lite">LITE</span></div>
+        <div class="model"><span class="model-name"><i class="chip"></i>Nova-Dino-Medium-Player</span><span class="lv med">MEDIUM</span></div>
+        <div class="model"><span class="model-name"><i class="chip"></i>Nova-Dino-Max-Player</span><span class="lv max">MAX</span></div>
+      </div>
+
+      <button class="play-btn">
+        Играть на весь экран
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </button>
+    </article>
+
+    <!-- NOVA BIRD -->
+    <article class="card" style="--c1:#ff4d8d;--c2:#fbbf24;--card-glow:rgba(255,77,141,.32);" data-file="nova-bird.html" data-name="NOVA Bird">
+      <div class="card-head">
+        <div class="icon-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 12c-1.5-1.5-3.5-2-5.5-1.5L12 8V5l-2 2-2-1-1 2 2 2.5c-1.5 3-4 5-7 5.5 2 2 4.5 2.5 7 1.5 3-1.2 5-3.5 6-6"/>
+            <circle cx="18" cy="10.5" r=".6" fill="currentColor"/>
+          </svg>
+        </div>
+        <span class="tag">Arcade · Reflex</span>
+      </div>
+      <h4>NOVA Bird</h4>
+      <p class="desc">Flappy Bird с управляемым ИИ-соперником от <b style="color:#c7d0ff">NOVA UNIVERSE</b>. Трубы генерируются с адаптивной сложностью в реальном времени.</p>
+
+      <div class="models-label">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="4"/></svg>
+        Модели <b>NOVA UNIVERSE</b>
+      </div>
+      <div class="models">
+        <div class="model"><span class="model-name"><i class="chip"></i>Nova-Bird-Lite-Player</span><span class="lv lite">LITE</span></div>
+        <div class="model"><span class="model-name"><i class="chip"></i>Nova-Bird-Medium-Player</span><span class="lv med">MEDIUM</span></div>
+        <div class="model"><span class="model-name"><i class="chip"></i>Nova-Bird-Max-Player</span><span class="lv max">MAX</span></div>
+      </div>
+
+      <button class="play-btn">
+        Играть на весь экран
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </button>
+    </article>
+
+  </div>
+
+  <!-- ============ BENCHMARK ============ -->
+  <section class="bench-section" id="benchmark">
+    <div class="sec-head">
+      <h3>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 6-6"/></svg>
+        Бенчмарк — процент побед моделей
+      </h3>
+      <span class="count">9 моделей · NOVA UNIVERSE</span>
+    </div>
+
+    <div class="bench-wrap">
+      <table class="bench-table">
+        <thead>
+          <tr>
+            <th>Модель</th>
+            <th class="center hide-mobile">Уровень</th>
+            <th>Прогресс</th>
+            <th style="text-align:right;">Побед&nbsp;%</th>
+          </tr>
+        </thead>
+        <tbody id="benchBody"></tbody>
+      </table>
+
+      <div class="bench-foot">
+        <div class="bf-stat">
+          <div class="label">Лучшая модель</div>
+          <div class="value">99.6<small>%</small></div>
+        </div>
+        <div class="bf-stat">
+          <div class="label">Всего моделей</div>
+          <div class="value">9</div>
+        </div>
+        <div class="bf-stat">
+          <div class="label">Средний винрейт</div>
+          <div class="value">56.3<small>%</small></div>
+        </div>
+        <div class="bf-stat">
+          <div class="label">Проектов</div>
+          <div class="value">3</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="universe">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+      NOVA UNIVERSE
+    </div>
+    <div><b>NOVA GAMES</b> · AI Arcade Hub · v1.0</div>
+    <div>Все игровые ИИ-модели — собственные разработки NOVA UNIVERSE</div>
+  </footer>
+</div>
+
+<!-- ============ FULLSCREEN GAME VIEW ============ -->
+<div class="game-view" id="gameView">
+  <div class="game-loading" id="gameLoading"><div class="spinner"></div></div>
+  <iframe id="gameFrame" title="NOVA Game" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-pointer-lock allow-modals allow-orientation-lock"></iframe>
+</div>
+
+<button class="close-game" id="closeGame" title="Вернуться назад (Esc)">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M18 6 6 18M6 6l12 12"/>
+  </svg>
+</button>
+
+<div class="esc-hint">ESC — выйти</div>
+
+<script>
+  /* ================= GAME VIEW ================= */
+  const gameView    = document.getElementById('gameView');
+  const gameFrame   = document.getElementById('gameFrame');
+  const gameLoading = document.getElementById('gameLoading');
+  const closeGame   = document.getElementById('closeGame');
+  let currentFile   = '';
+
+  function openGame(file){
+    currentFile = file;
+    gameLoading.classList.remove('hide');
+    gameFrame.src = file;
+    gameView.classList.add('open');
+    document.body.style.overflow = 'hidden';
+
+    const el = document.documentElement;
+    const req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+    if (req) {
+      try {
+        const p = req.call(el);
+        if (p && typeof p.catch === 'function') p.catch(()=>{});
+      } catch(e){}
+    }
+  }
+
+  function closeGameFn(){
+    gameView.classList.remove('open');
+    document.body.style.overflow = '';
+    setTimeout(()=>{ gameFrame.src = 'about:blank'; currentFile=''; }, 320);
+
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+      if (exit) { try { exit.call(document); } catch(e){} }
+    }
+  }
+
+  document.querySelectorAll('.card').forEach(card=>{
+    card.addEventListener('click', ()=> openGame(card.dataset.file));
+  });
+
+  closeGame.addEventListener('click', closeGameFn);
+
+  document.addEventListener('keydown', e=>{
+    if (e.key === 'Escape' && gameView.classList.contains('open')) closeGameFn();
+  });
+
+  gameFrame.addEventListener('load', ()=>{ gameLoading.classList.add('hide'); });
+
+  /* ================= BENCHMARK ================= */
+  const benchData = [
+    {
+      group:'NOVA Chess',
+      color:'#7c5cff',
+      gradient:['#7c5cff','#22d3ee'],
+      models:[
+        { name:'Nova-Chess-Lite-Player',   score:37.9, tier:'lite' },
+        { name:'Nova-Chess-Medium-Player', score:68.3, tier:'med'  },
+        { name:'Nova-Chess-Max-Player',    score:96.8, tier:'max'  }
+      ]
+    },
+    {
+      group:'NOVA Dinosaur',
+      color:'#4ade80',
+      gradient:['#4ade80','#22d3ee'],
+      models:[
+        { name:'Nova-Dino-Lite-Player',   score:20.1, tier:'lite' },
+        { name:'Nova-Dino-Medium-Player', score:76.4, tier:'med'  },
+        { name:'Nova-Dino-Max-Player',    score:99.6, tier:'max'  }
+      ]
+    },
+    {
+      group:'NOVA Bird',
+      color:'#ff4d8d',
+      gradient:['#ff4d8d','#fbbf24'],
+      models:[
+        { name:'Nova-Bird-Lite-Player',   score:9.8,  tier:'lite' },
+        { name:'Nova-Bird-Medium-Player', score:18.4, tier:'med'  },
+        { name:'Nova-Bird-Max-Player',    score:93.3, tier:'max'  }
+      ]
+    }
+  ];
+
+  const tierLabel = { lite:'LITE', med:'MEDIUM', max:'MAX' };
+
+  const benchBody = document.getElementById('benchBody');
+
+  benchData.forEach(group => {
+    // Group row
+    const groupTr = document.createElement('tr');
+    groupTr.className = 'group-row';
+    groupTr.innerHTML = `
+      <td colspan="4">
+        <span class="group-label" style="--g-color:${group.color}">
+          <span class="g-dot"></span>${group.group}
+        </span>
+      </td>
+    `;
+    benchBody.appendChild(groupTr);
+
+    // Model rows
+    group.models.forEach(m => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>
+          <div class="model-cell">
+            <span class="rank">${m.tier === 'max' ? '1' : m.tier === 'med' ? '2' : '3'}</span>
+            ${m.name}
+          </div>
+        </td>
+        <td class="center hide-mobile"><span class="tier ${m.tier}">${tierLabel[m.tier]}</span></td>
+        <td class="bar-cell">
+          <div class="bar">
+            <div class="bar-fill" style="--b1:${group.gradient[0]};--b2:${group.gradient[1]};" data-score="${m.score}"></div>
+          </div>
+        </td>
+        <td style="text-align:right;">
+          <span class="score-cell">${m.score.toFixed(1).replace('.', ',')}<span class="pct">%</span></span>
+        </td>
+      `;
+      benchBody.appendChild(tr);
+    });
+  });
+
+  // Анимация появления полосок
+  const animateBars = () => {
+    document.querySelectorAll('.bar-fill').forEach(el => {
+      const score = parseFloat(el.dataset.score);
+      el.style.width = Math.max(2, score) + '%';
+    });
+  };
+
+  // Запускаем анимацию при первом появлении секции во вьюпорте
+  const benchSection = document.getElementById('benchmark');
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((entries)=>{
+      entries.forEach(e=>{
+        if(e.isIntersecting){ animateBars(); io.disconnect(); }
+      });
+    }, { threshold: .15 });
+    io.observe(benchSection);
+  } else {
+    animateBars();
+  }
+</script>
+
+</body>
+</html>

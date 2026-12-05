@@ -1,0 +1,49 @@
+# Собирает пакет Alpine для NOVA и публикует его на GitHub Pages.
+# Запуск: вкладка Actions → «Build NOVA Alpine package» → Run workflow (один раз; повторять при смене образа).
+# После публикации адрес пакета: https://<пользователь>.github.io/<репозиторий>/nova-vm/manifest.json —
+# впишите его в CFG.manifestUrl в nova-vm.js. Дальше пользователи ставят Alpine одной кнопкой.
+# Не проверялось в реальном запуске: шаги с v86 (npm-пакет, пути к bios, утилиты fs2json/copy-to-sha256)
+# при несовпадении с вашей версией v86 нужно поправить по её документации.
+name: Build NOVA Alpine package
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Собрать образ Alpine (i386)
+        run: bash vm/build-image.sh "$PWD/out"
+      - name: Взять рантайм v86 из npm
+        run: |
+          mkdir v86pkg && cd v86pkg && npm pack v86 && tar xzf v86-*.tgz
+          ls package/build | head
+      - name: Собрать каталог пакета
+        run: |
+          mkdir -p stage/alpine
+          cp v86pkg/package/build/libv86.js v86pkg/package/build/v86.wasm stage/
+          cp v86/bios/seabios.bin v86/bios/vgabios.bin stage/
+          cp out/bzImage out/initramfs out/fs.json stage/alpine/
+          cp -r out/flat stage/alpine/flat
+      - name: Упаковать
+        run: python3 vm/pack.py stage site/nova-vm --part-mb 90
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

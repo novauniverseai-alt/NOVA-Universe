@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flappy Bird AI — Nova-Bird</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --accent: #38bdf8;
+    --accent-2: #818cf8;
+    --success: #4ade80;
+    --warning: #fbbf24;
+    --danger: #f87171;
+    --glass: rgba(255,255,255,0.06);
+    --glass-border: rgba(255,255,255,0.1);
+    --text: #f1f5f9;
+    --text-dim: #94a3b8;
+  }
+
+  html, body {
+    height: 100%;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: #0f172a;
+    background-image:
+      radial-gradient(circle at 20% 10%, rgba(56,189,248,0.15), transparent 50%),
+      radial-gradient(circle at 80% 90%, rgba(129,140,248,0.15), transparent 50%),
+      linear-gradient(180deg, #0a0f1e 0%, #0f172a 100%);
+    color: var(--text);
+    overflow: hidden;
+  }
+
+  .app {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    height: 100vh;
+    padding: 24px;
+    gap: 24px;
+  }
+
+  .panel {
+    background: var(--glass);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--glass-border);
+    border-radius: 20px;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    height: fit-content;
+    min-width: 260px;
+    max-width: 320px;
+  }
+  .panel-left { justify-self: end; }
+  .panel-right { justify-self: start; }
+
+  .panel-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .panel-title svg { width: 14px; height: 14px; }
+
+  .score-display { display: flex; flex-direction: column; gap: 4px; }
+  .score-value {
+    font-size: 64px;
+    font-weight: 900;
+    line-height: 1;
+    background: linear-gradient(135deg, #38bdf8, #818cf8);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    font-variant-numeric: tabular-nums;
+    transition: transform 0.15s ease;
+  }
+  .score-value.pop { transform: scale(1.15); }
+  .score-label { font-size: 12px; color: var(--text-dim); font-weight: 500; }
+
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat {
+    background: rgba(0,0,0,0.25);
+    border: 1px solid rgba(255,255,255,0.05);
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .stat-label {
+    font-size: 10px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-weight: 600;
+  }
+  .stat-value {
+    font-size: 20px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ============ SPEED CONTROL ============ */
+  .speed-list {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+    background: rgba(0,0,0,0.25);
+    border: 1px solid rgba(255,255,255,0.05);
+    border-radius: 14px;
+    padding: 6px;
+  }
+
+  .speed-btn {
+    padding: 10px 4px;
+    border-radius: 9px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-dim);
+    font-family: inherit;
+    font-weight: 800;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-variant-numeric: tabular-nums;
+  }
+  .speed-btn:hover { color: var(--text); background: rgba(255,255,255,0.05); }
+  .speed-btn.active {
+    background: linear-gradient(135deg, #38bdf8, #818cf8);
+    color: #0a0f1e;
+    box-shadow: 0 4px 14px -4px rgba(56,189,248,0.6);
+  }
+  .speed-btn.fast.active {
+    background: linear-gradient(135deg, #fbbf24, #f87171);
+    box-shadow: 0 4px 14px -4px rgba(251,191,36,0.6);
+  }
+
+  .speed-hint { font-size: 10px; color: var(--text-dim); text-align: center; margin-top: -8px; }
+  .speed-hint kbd {
+    display: inline-block;
+    padding: 1px 5px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 4px;
+    font-family: inherit;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  /* ============ DIFFICULTY (MODELS) ============ */
+  .diff-list { display: flex; flex-direction: column; gap: 10px; }
+  .diff-btn {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    background: rgba(0,0,0,0.25);
+    border: 1.5px solid rgba(255,255,255,0.06);
+    border-radius: 14px;
+    color: var(--text);
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    font-family: inherit;
+    text-align: left;
+    overflow: hidden;
+  }
+  .diff-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.2s;
+    background: linear-gradient(90deg, var(--glow, transparent) 0%, transparent 60%);
+  }
+  .diff-btn:hover {
+    border-color: rgba(255,255,255,0.15);
+    transform: translateY(-1px);
+    background: rgba(0,0,0,0.35);
+  }
+  .diff-btn:hover::before { opacity: 0.5; }
+  .diff-btn.active {
+    border-color: var(--accent, #38bdf8);
+    background: rgba(56,189,248,0.08);
+    box-shadow: 0 0 0 1px var(--accent, #38bdf8), 0 8px 24px -8px var(--accent, #38bdf8);
+  }
+  .diff-btn.active::before { opacity: 1; }
+
+  .diff-icon {
+    width: 36px; height: 36px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background: rgba(255,255,255,0.05);
+    color: var(--accent, #38bdf8);
+    transition: all 0.2s;
+  }
+  .diff-icon svg { width: 18px; height: 18px; }
+  .diff-btn.active .diff-icon {
+    background: var(--accent, #38bdf8);
+    color: #0a0f1e;
+  }
+  .diff-text { display: flex; flex-direction: column; gap: 2px; position: relative; z-index: 1; min-width: 0; }
+  .diff-name {
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .diff-desc { font-size: 11px; color: var(--text-dim); font-weight: 500; }
+  .diff-btn.easy { --accent: #4ade80; --glow: rgba(74,222,128,0.15); }
+  .diff-btn.medium { --accent: #fbbf24; --glow: rgba(251,191,36,0.15); }
+  .diff-btn.hard { --accent: #f87171; --glow: rgba(248,113,113,0.15); }
+
+  .stage { position: relative; display: flex; align-items: center; justify-content: center; }
+  .stage-inner {
+    position: relative;
+    border-radius: 24px;
+    overflow: hidden;
+    box-shadow:
+      0 0 0 1px rgba(255,255,255,0.06),
+      0 30px 80px -20px rgba(0,0,0,0.6),
+      0 0 120px -40px rgba(56,189,248,0.4);
+  }
+  canvas { display: block; background: #4ec0ca; }
+
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    background: rgba(10,15,30,0.75);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+    z-index: 5;
+  }
+  .overlay.show { opacity: 1; pointer-events: auto; }
+  .overlay-title { font-size: 32px; font-weight: 900; color: #fff; text-shadow: 0 4px 20px rgba(0,0,0,0.5); }
+  .overlay-sub { font-size: 14px; color: var(--text-dim); }
+  .overlay-score {
+    font-size: 72px;
+    font-weight: 900;
+    background: linear-gradient(135deg, #38bdf8, #818cf8);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    line-height: 1;
+  }
+  .record-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(251,191,36,0.15);
+    border: 1px solid rgba(251,191,36,0.4);
+    color: #fbbf24;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .record-badge svg { width: 14px; height: 14px; }
+
+  .live-badge {
+    position: absolute;
+    top: 16px; left: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: rgba(10,15,30,0.6);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.1);
+    font-size: 12px;
+    font-weight: 700;
+    z-index: 4;
+    color: #fff;
+  }
+  .live-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--success);
+    box-shadow: 0 0 12px var(--success);
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.85); }
+  }
+
+  .speed-badge {
+    position: absolute;
+    top: 16px; right: 16px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, rgba(251,191,36,0.9), rgba(248,113,113,0.9));
+    color: #0a0f1e;
+    font-size: 13px;
+    font-weight: 900;
+    z-index: 4;
+    font-variant-numeric: tabular-nums;
+    box-shadow: 0 8px 24px -8px rgba(251,191,36,0.6);
+    opacity: 0;
+    transform: translateY(-8px);
+    transition: all 0.25s ease;
+    pointer-events: none;
+  }
+  .speed-badge.show { opacity: 1; transform: translateY(0); }
+
+  .info-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    font-size: 13px;
+  }
+  .info-row:last-child { border-bottom: none; }
+  .info-key {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-dim);
+    font-weight: 500;
+  }
+  .info-key svg { width: 14px; height: 14px; }
+  .info-val { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  .reset-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.1);
+    background: rgba(255,255,255,0.03);
+    color: var(--text);
+    font-family: inherit;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .reset-btn:hover {
+    background: rgba(255,255,255,0.08);
+    border-color: rgba(255,255,255,0.2);
+    transform: translateY(-1px);
+  }
+  .reset-btn svg { width: 15px; height: 15px; }
+
+  .ai-status {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(56,189,248,0.08);
+    border: 1px solid rgba(56,189,248,0.2);
+    font-size: 12px;
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .ai-status svg { width: 16px; height: 16px; animation: spin 3s linear infinite; flex-shrink: 0; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 1100px) {
+    .app {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto 1fr auto;
+      padding: 16px; gap: 16px; overflow: auto;
+    }
+    .panel {
+      max-width: none; min-width: 0; width: 100%;
+      flex-direction: row; flex-wrap: wrap; align-items: center;
+    }
+    .panel-left, .panel-right { justify-self: stretch; }
+    .diff-list { flex-direction: row; flex: 1; min-width: 300px; }
+    .diff-btn { flex: 1; }
+    .stage { min-height: 600px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <aside class="panel panel-left">
+    <div class="panel-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+      </svg>
+      Счёт
+    </div>
+
+    <div class="score-display">
+      <div class="score-value" id="score">0</div>
+      <div class="score-label">текущая игра</div>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-label">Рекорд</div>
+        <div class="stat-value" id="best">0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Игр</div>
+        <div class="stat-value" id="games">0</div>
+      </div>
+    </div>
+
+    <div class="panel-title" style="margin-top:4px;">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/>
+      </svg>
+      Скорость
+    </div>
+
+    <div class="speed-list" id="speedList">
+      <button class="speed-btn active" data-speed="1">×1</button>
+      <button class="speed-btn" data-speed="2">×2</button>
+      <button class="speed-btn fast" data-speed="4">×4</button>
+      <button class="speed-btn fast" data-speed="8">×8</button>
+      <button class="speed-btn fast" data-speed="16">×16</button>
+    </div>
+    <div class="speed-hint">Клавиши <kbd>1</kbd>–<kbd>5</kbd> · ускорение времени</div>
+  </aside>
+
+  <div class="stage">
+    <div class="stage-inner">
+      <div class="live-badge">
+        <div class="live-dot"></div>
+        <span>NOVA-BIRD АКТИВЕН</span>
+      </div>
+      <div class="speed-badge" id="speedBadge">×2</div>
+      <canvas id="game" width="480" height="700"></canvas>
+      <div class="overlay" id="overlay">
+        <div class="overlay-title">GAME OVER</div>
+        <div class="overlay-score" id="overlayScore">0</div>
+        <div class="overlay-sub">Перезапуск...</div>
+        <div class="record-badge" id="recordBadge" style="display:none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
+            <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+            <path d="M4 22h16"/>
+            <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
+            <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
+            <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+          </svg>
+          Новый рекорд!
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <aside class="panel panel-right">
+    <div class="panel-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="18" height="18" rx="2"/>
+        <path d="M9 3v18M15 3v18M3 9h18M3 15h18"/>
+      </svg>
+      Модель ИИ
+    </div>
+
+    <div class="diff-list">
+      <button class="diff-btn easy" data-diff="easy">
+        <div class="diff-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/>
+            <path d="M2 21c0-3 1.85-5.36 5.08-6"/>
+          </svg>
+        </div>
+        <div class="diff-text">
+          <div class="diff-name">Nova-Bird-Lite-Player</div>
+          <div class="diff-desc">Много ошибок</div>
+        </div>
+      </button>
+
+      <button class="diff-btn medium active" data-diff="medium">
+        <div class="diff-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>
+          </svg>
+        </div>
+        <div class="diff-text">
+          <div class="diff-name">Nova-Bird-Medium-Player</div>
+          <div class="diff-desc">Сбалансированно</div>
+        </div>
+      </button>
+
+      <button class="diff-btn hard" data-diff="hard">
+        <div class="diff-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/>
+          </svg>
+        </div>
+        <div class="diff-text">
+          <div class="diff-name">Nova-Bird-Max-Player</div>
+          <div class="diff-desc">Идеальная игра</div>
+        </div>
+      </button>
+    </div>
+
+    <div class="ai-status">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+      </svg>
+      <span id="aiStatusText">Nova-Bird-Medium-Player активен</span>
+    </div>
+
+    <div class="panel-title" style="margin-top:4px;">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 3v18h18"/>
+        <path d="m19 9-5 5-4-4-3 3"/>
+      </svg>
+      Статистика
+    </div>
+
+    <div>
+      <div class="info-row">
+        <span class="info-key">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>
+          </svg>
+          Время игры
+        </span>
+        <span class="info-val" id="time">0.0s</span>
+      </div>
+      <div class="info-row">
+        <span class="info-key">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 20V10M18 20V4M6 20v-4"/>
+          </svg>
+          Прыжков
+        </span>
+        <span class="info-val" id="jumps">0</span>
+      </div>
+      <div class="info-row">
+        <span class="info-key">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/>
+          </svg>
+          Точность
+        </span>
+        <span class="info-val" id="accuracy">100%</span>
+      </div>
+    </div>
+
+    <button class="reset-btn" id="resetBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/>
+        <path d="M21 3v5h-5"/>
+        <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/>
+        <path d="M8 16H3v5"/>
+      </svg>
+      Сбросить рекорд
+    </button>
+  </aside>
+</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const W = canvas.width;
+const H = canvas.height;
+
+// ============ КОНСТАНТЫ ============
+const GRAVITY = 0.45;
+const JUMP = -8;
+const PIPE_W = 70;
+const PIPE_GAP = 175;
+const PIPE_SPEED = 3;
+const PIPE_SPACING = 260;
+const GROUND_Y = H - 52;
+
+// ============ НАЗВАНИЯ МОДЕЛЕЙ ============
+const MODEL_NAMES = {
+  easy:   'Nova-Bird-Lite-Player',
+  medium: 'Nova-Bird-Medium-Player',
+  hard:   'Nova-Bird-Max-Player'
+};
+
+// ============ СОСТОЯНИЕ ============
+let score = 0;
+let best = +localStorage.getItem('flappy_best') || 0;
+let games = 0;
+let jumps = 0;
+let pipeTimer = 0;
+let gameTime = 0;
+let difficulty = 'medium';
+let speed = 1;
+let ai;
+let particles = [];
+let birdRotation = 0;
+
+// ============ UI ============
+const $score = document.getElementById('score');
+const $best = document.getElementById('best');
+const $games = document.getElementById('games');
+const $time = document.getElementById('time');
+const $jumps = document.getElementById('jumps');
+const $accuracy = document.getElementById('accuracy');
+const $overlay = document.getElementById('overlay');
+const $overlayScore = document.getElementById('overlayScore');
+const $recordBadge = document.getElementById('recordBadge');
+const $aiStatus = document.getElementById('aiStatusText');
+const $speedBadge = document.getElementById('speedBadge');
+$best.textContent = best;
+
+// ============ ПТИЦА ============
+const bird = {
+  x: 110, y: H/2, vel: 0, r: 14, alive: true, wingPhase: 0,
+
+  reset() { this.y = H/2; this.vel = 0; this.alive = true; this.wingPhase = 0; },
+
+  update() {
+    this.vel += GRAVITY;
+    this.y += this.vel;
+    if (this.y - this.r < 0) { this.y = this.r; this.vel = 0; }
+    if (this.y + this.r > GROUND_Y) this.alive = false;
+    const targetRotation = Math.max(-0.5, Math.min(1.2, this.vel * 0.06));
+    birdRotation += (targetRotation - birdRotation) * 0.15;
+    this.wingPhase += 0.3;
+  },
+
+  jump() {
+    this.vel = JUMP;
+    jumps++;
+    if (particles.length < 300) {
+      for (let i = 0; i < 6; i++) {
+        particles.push({
+          x: this.x - 10 + Math.random() * 20,
+          y: this.y + 10,
+          vx: -1 - Math.random() * 2,
+          vy: 1 + Math.random() * 2,
+          life: 1,
+          size: 2 + Math.random() * 3,
+          color: 'rgba(255,255,255,'
+        });
+      }
+    }
+  },
+
+  rect() { return { x: this.x - this.r, y: this.y - this.r, w: this.r*2, h: this.r*2 }; },
+
+  draw() {
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.rotate(birdRotation);
+
+    const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, this.r * 2.5);
+    glow.addColorStop(0, 'rgba(255,221,0,0.35)');
+    glow.addColorStop(1, 'rgba(255,221,0,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(0, 0, this.r * 2.5, 0, Math.PI * 2); ctx.fill();
+
+    const bodyGrad = ctx.createRadialGradient(-4, -4, 2, 0, 0, this.r + 2);
+    bodyGrad.addColorStop(0, '#fff4a8');
+    bodyGrad.addColorStop(0.5, '#ffdd00');
+    bodyGrad.addColorStop(1, '#e0a800');
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath(); ctx.arc(0, 0, this.r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(140,90,0,0.5)'; ctx.lineWidth = 1.5; ctx.stroke();
+
+    const wingOffset = Math.sin(this.wingPhase) * 3;
+    ctx.fillStyle = '#e6b800';
+    ctx.beginPath(); ctx.ellipse(-5, 3 + wingOffset, 8, 5, 0.25, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(140,90,0,0.4)'; ctx.stroke();
+
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(5, -5, 5.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.15)'; ctx.lineWidth = 1; ctx.stroke();
+
+    ctx.fillStyle = '#0a0f1e';
+    ctx.beginPath(); ctx.arc(6.5, -5, 2.5, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(7, -6, 0.9, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = '#ff8c00';
+    ctx.beginPath();
+    ctx.moveTo(11, -1); ctx.lineTo(22, 3); ctx.lineTo(11, 9); ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#c46a00'; ctx.lineWidth = 1; ctx.stroke();
+
+    ctx.restore();
+  }
+};
+
+// ============ ТРУБЫ ============
+let pipes = [];
+
+function spawnPipe() {
+  const margin = 70;
+  const top = margin + Math.random() * (GROUND_Y - PIPE_GAP - margin*2);
+  pipes.push({
+    x: W, top, bottom: top + PIPE_GAP, passed: false,
+    rectTop() { return { x: this.x, y: 0, w: PIPE_W, h: this.top }; },
+    rectBot() { return { x: this.x, y: this.bottom, w: PIPE_W, h: GROUND_Y - this.bottom }; },
+    update() { this.x -= PIPE_SPEED; },
+
+    draw() {
+      const g1 = ctx.createLinearGradient(this.x, 0, this.x + PIPE_W, 0);
+      g1.addColorStop(0, '#4ade80'); g1.addColorStop(0.5, '#22c55e'); g1.addColorStop(1, '#16a34a');
+      ctx.fillStyle = g1; ctx.fillRect(this.x, 0, PIPE_W, this.top);
+
+      const g1c = ctx.createLinearGradient(this.x - 5, 0, this.x + PIPE_W + 5, 0);
+      g1c.addColorStop(0, '#22c55e'); g1c.addColorStop(0.5, '#16a34a'); g1c.addColorStop(1, '#15803d');
+      ctx.fillStyle = g1c; ctx.fillRect(this.x - 5, this.top - 28, PIPE_W + 10, 28);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.25)';
+      ctx.fillRect(this.x + 8, 0, 6, Math.max(0, this.top - 28));
+      ctx.fillRect(this.x + 8, this.top - 24, 6, 20);
+      ctx.strokeStyle = 'rgba(0,0,0,0.2)'; ctx.lineWidth = 1.5;
+      ctx.strokeRect(this.x - 5, this.top - 28, PIPE_W + 10, 28);
+
+      const g2 = ctx.createLinearGradient(this.x, 0, this.x + PIPE_W, 0);
+      g2.addColorStop(0, '#4ade80'); g2.addColorStop(0.5, '#22c55e'); g2.addColorStop(1, '#16a34a');
+      ctx.fillStyle = g2; ctx.fillRect(this.x, this.bottom, PIPE_W, GROUND_Y - this.bottom);
+
+      const g2c = ctx.createLinearGradient(this.x - 5, 0, this.x + PIPE_W + 5, 0);
+      g2c.addColorStop(0, '#22c55e'); g2c.addColorStop(0.5, '#16a34a'); g2c.addColorStop(1, '#15803d');
+      ctx.fillStyle = g2c; ctx.fillRect(this.x - 5, this.bottom, PIPE_W + 10, 28);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.25)';
+      ctx.fillRect(this.x + 8, this.bottom + 28, 6, Math.max(0, GROUND_Y - this.bottom - 28));
+      ctx.fillRect(this.x + 8, this.bottom + 4, 6, 20);
+      ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+      ctx.strokeRect(this.x - 5, this.bottom, PIPE_W + 10, 28);
+    },
+
+    collides(b) {
+      const br = b.rect();
+      const hit = (r) => br.x < r.x + r.w && br.x + br.w > r.x && br.y < r.y + r.h && br.y + br.h > r.y;
+      return hit(this.rectTop()) || hit(this.rectBot());
+    }
+  });
+}
+
+// ================================================================
+// ============ NOVA-BIRD AI ======================================
+// ================================================================
+class FlappyAI {
+  constructor(diff) { this.set(diff); }
+
+  set(diff) {
+    this.diff = diff;
+    if (diff === 'easy') {
+      this.noise = 55;
+      this.errorChance = 0.10;
+      this.offset = 42;
+      this.reaction = 500;
+    } else if (diff === 'medium') {
+      this.noise = 18;
+      this.errorChance = 0.025;
+      this.offset = 32;
+      this.reaction = 550;
+    } else {
+      this.noise = 0;
+      this.errorChance = 0;
+      this.offset = 30;
+      this.reaction = 700;
+    }
+  }
+
+  decide(b) {
+    if (Math.random() < this.errorChance) return Math.random() < 0.5;
+
+    let next = null;
+    for (const p of pipes) {
+      if (p.x + PIPE_W > b.x - b.r) {
+        if (!next || p.x < next.x) next = p;
+      }
+    }
+
+    let target;
+    if (next && next.x < b.x + this.reaction) {
+      target = (next.top + next.bottom) / 2;
+    } else {
+      target = H * 0.42;
+    }
+
+    if (this.noise > 0) target += (Math.random() - 0.5) * this.noise;
+
+    const off = this.offset;
+    if (b.y > target + off * 2) return true;
+    if (b.y > target + off && b.vel > 0) return true;
+    return false;
+  }
+}
+
+// ============ ЧАСТИЦЫ ============
+function updateParticles() {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.15; p.life -= 0.03;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+}
+
+function drawParticles() {
+  for (const p of particles) {
+    ctx.fillStyle = p.color + p.life + ')';
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+// ============ UI ============
+function updateUI() {
+  $score.textContent = score;
+  $best.textContent = best;
+  $games.textContent = games;
+  $time.textContent = gameTime.toFixed(1) + 's';
+  $jumps.textContent = jumps;
+
+  if (score === 0 && jumps === 0) {
+    $accuracy.textContent = '100%';
+  } else {
+    const acc = Math.min(100, Math.round((score / Math.max(1, jumps)) * 100 * 3));
+    $accuracy.textContent = Math.min(100, acc) + '%';
+  }
+}
+
+// ============ ИГРА ============
+function reset() {
+  bird.reset();
+  pipes = [];
+  score = 0;
+  jumps = 0;
+  gameTime = 0;
+  pipeTimer = 0;
+  particles = [];
+  birdRotation = 0;
+  $overlay.classList.remove('show');
+  updateUI();
+}
+
+function gameOver() {
+  games++;
+  const isRecord = score > best;
+  if (isRecord) {
+    best = score;
+    localStorage.setItem('flappy_best', best);
+  }
+  $overlayScore.textContent = score;
+  $recordBadge.style.display = isRecord ? 'flex' : 'none';
+  $overlay.classList.add('show');
+
+  const delay = speed >= 8 ? 200 : speed >= 4 ? 500 : 1400;
+  setTimeout(() => { if (bird.alive === false) reset(); }, delay);
+}
+
+function step() {
+  if (!bird.alive) return;
+
+  gameTime += 1/60;
+
+  if (ai.decide(bird)) bird.jump();
+  bird.update();
+
+  pipeTimer--;
+  if (pipeTimer <= 0) {
+    spawnPipe();
+    pipeTimer = PIPE_SPACING / PIPE_SPEED;
+  }
+
+  for (let i = pipes.length - 1; i >= 0; i--) {
+    const p = pipes[i];
+    p.update();
+
+    if (p.collides(bird) && bird.alive) {
+      bird.alive = false;
+      gameOver();
+    }
+
+    if (!p.passed && p.x + PIPE_W < bird.x) {
+      p.passed = true;
+      score++;
+    }
+
+    if (p.x + PIPE_W < -10) pipes.splice(i, 1);
+  }
+
+  updateParticles();
+}
+
+// ============ ФОН ============
+let bgOffset = 0;
+
+function drawBackground() {
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#87CEEB'); sky.addColorStop(0.5, '#b8e4ee'); sky.addColorStop(1, '#e0f4d8');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+
+  const sun = ctx.createRadialGradient(W - 80, 90, 10, W - 80, 90, 80);
+  sun.addColorStop(0, 'rgba(255,240,150,1)');
+  sun.addColorStop(0.5, 'rgba(255,220,100,0.6)');
+  sun.addColorStop(1, 'rgba(255,220,100,0)');
+  ctx.fillStyle = sun;
+  ctx.beginPath(); ctx.arc(W - 80, 90, 80, 0, Math.PI * 2); ctx.fill();
+
+  ctx.fillStyle = 'rgba(140,180,160,0.35)';
+  const mtnOffset = (bgOffset * 0.15) % 300;
+  for (let i = -1; i < 4; i++) {
+    const baseX = i * 300 - mtnOffset;
+    ctx.beginPath();
+    ctx.moveTo(baseX, GROUND_Y - 60); ctx.lineTo(baseX + 100, GROUND_Y - 200); ctx.lineTo(baseX + 200, GROUND_Y - 60);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(baseX + 140, GROUND_Y - 60); ctx.lineTo(baseX + 240, GROUND_Y - 160); ctx.lineTo(baseX + 340, GROUND_Y - 60);
+    ctx.closePath(); ctx.fill();
+  }
+
+  const cloudOffset = (bgOffset * 0.4) % (W + 300);
+  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  for (let i = 0; i < 4; i++) {
+    drawCloud(i * 200 - cloudOffset, 90 + (i % 2) * 90, 1 + (i % 3) * 0.15);
+  }
+
+  ctx.fillStyle = '#8edf6b'; ctx.fillRect(0, GROUND_Y, W, 8);
+  ctx.fillStyle = '#6bc14a'; ctx.fillRect(0, GROUND_Y, W, 3);
+  ctx.fillStyle = '#d4a76a'; ctx.fillRect(0, GROUND_Y + 8, W, H - GROUND_Y - 8);
+  ctx.fillStyle = '#c99a5c';
+  for (let i = 0; i < W/40 + 1; i++) {
+    const gx = i * 40 - (bgOffset * 1.2) % 40;
+    ctx.fillRect(gx, GROUND_Y + 18, 22, 5);
+    ctx.fillRect(gx + 18, GROUND_Y + 32, 16, 4);
+  }
+}
+
+function drawCloud(x, y, scale) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
+  ctx.beginPath();
+  ctx.arc(0, 0, 22, 0, Math.PI * 2);
+  ctx.arc(24, 4, 26, 0, Math.PI * 2);
+  ctx.arc(52, 0, 20, 0, Math.PI * 2);
+  ctx.arc(26, -10, 20, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+// ============ ЦИКЛ ============
+function loop() {
+  for (let i = 0; i < speed; i++) {
+    step();
+    if (!bird.alive) break;
+  }
+
+  bgOffset += PIPE_SPEED * 0.4;
+
+  drawBackground();
+  pipes.forEach(p => p.draw());
+  drawParticles();
+  bird.draw();
+
+  updateUI();
+  requestAnimationFrame(loop);
+}
+
+// ============ КНОПКИ МОДЕЛЕЙ ============
+document.querySelectorAll('.diff-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    difficulty = btn.dataset.diff;
+    ai.set(difficulty);
+    $aiStatus.textContent = MODEL_NAMES[difficulty] + ' активен';
+    reset();
+  });
+});
+
+// ============ КНОПКИ СКОРОСТИ ============
+const $speedBtns = document.querySelectorAll('.speed-btn');
+function setSpeed(v, showBadge = true) {
+  speed = v;
+  $speedBtns.forEach(b => {
+    b.classList.toggle('active', +b.dataset.speed === v);
+  });
+  if (showBadge && v > 1) {
+    $speedBadge.textContent = '×' + v;
+    $speedBadge.classList.add('show');
+    clearTimeout(setSpeed._t);
+    setSpeed._t = setTimeout(() => $speedBadge.classList.remove('show'), 900);
+  }
+}
+
+$speedBtns.forEach(btn => {
+  btn.addEventListener('click', () => setSpeed(+btn.dataset.speed));
+});
+
+const SPEEDS = [1, 2, 4, 8, 16];
+document.addEventListener('keydown', (e) => {
+  const idx = ['1','2','3','4','5'].indexOf(e.key);
+  if (idx !== -1) setSpeed(SPEEDS[idx]);
+  if (e.key === 'r' || e.key === 'R' || e.key === 'к' || e.key === 'К') reset();
+});
+
+// ============ RESET RECORD ============
+document.getElementById('resetBtn').addEventListener('click', () => {
+  best = 0; games = 0;
+  localStorage.removeItem('flappy_best');
+  $best.textContent = 0; $games.textContent = 0;
+  reset();
+});
+
+// ============ СТАРТ ============
+ai = new FlappyAI(difficulty);
+reset();
+loop();
+</script>
+</body>
+</html>

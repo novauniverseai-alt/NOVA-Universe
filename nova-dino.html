@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nova-Dino AI — Medium / Max</title>
+<style>
+  :root{
+    --bg:#0d0f14; --panel:#151922; --line:#242a36; --txt:#e7eaf1; --dim:#7d8698;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;background:radial-gradient(1200px 600px at 50% -10%, #1b2130 0%, var(--bg) 60%);
+    color:var(--txt);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    display:flex;flex-direction:column;align-items:center;padding:18px 14px 40px;gap:14px;
+    -webkit-font-smoothing:antialiased;
+  }
+  h1{
+    font-size:13px;letter-spacing:.28em;text-transform:uppercase;color:var(--dim);
+    font-weight:600;margin:6px 0 0;
+  }
+  h1 b{color:#fff;font-weight:700}
+  .wrap{width:min(940px,100%);display:flex;flex-direction:column;gap:12px}
+  canvas{
+    width:100%;display:block;border-radius:14px;background:#f7f7f7;
+    box-shadow:0 24px 60px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.06);
+    image-rendering:pixelated;cursor:pointer;
+  }
+  .modes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .modes button{
+    font:inherit;font-size:10px;letter-spacing:.08em;text-transform:uppercase;
+    padding:11px 4px;border-radius:10px;border:1px solid var(--line);
+    background:var(--panel);color:var(--dim);cursor:pointer;transition:.15s;
+    font-weight:600;line-height:1.35;
+  }
+  .modes button:hover{border-color:#39414f;color:#c7cede}
+  .modes button.on{background:#1d2533;color:#fff;border-color:#3c4759;box-shadow:0 0 0 1px #3c4759 inset}
+  .modes button[data-mode="medium"].on{color:#fbbf24;border-color:#5c4a1c}
+  .modes button[data-mode="max"].on{color:#f87171;border-color:#5c2a2a}
+
+  /* Стиль для "coming soon" — неактивная кнопка */
+  .modes button.soon{
+    cursor:not-allowed;
+    opacity:.5;
+    color:#5b6376;
+    background:repeating-linear-gradient(
+      -45deg, #10141c 0px, #10141c 6px, #141924 6px, #141924 12px
+    );
+    border-style:dashed;
+    border-color:#2a3140;
+    position:relative;
+    overflow:hidden;
+  }
+  .modes button.soon:hover{
+    color:#5b6376;
+    border-color:#2a3140;
+  }
+  .modes button.soon::after{
+    content:'';
+    position:absolute;
+    top:0;left:-100%;right:0;bottom:0;
+    background:linear-gradient(90deg, transparent, rgba(255,255,255,.05), transparent);
+    animation:soonSweep 2.4s linear infinite;
+  }
+  @keyframes soonSweep{
+    0%   { left:-100%; }
+    100% { left:100%; }
+  }
+  .modes button.soon .soon-tag{
+    display:block;
+    font-size:8px;
+    letter-spacing:.14em;
+    color:#7a8296;
+    margin-top:2px;
+    font-weight:700;
+  }
+
+  table{width:100%;border-collapse:collapse;font-size:12px;background:var(--panel);
+    border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  th,td{padding:9px 12px;text-align:right;border-bottom:1px solid var(--line)}
+  th:first-child,td:first-child{text-align:left}
+  thead th{color:var(--dim);font-weight:600;letter-spacing:.1em;text-transform:uppercase;font-size:10px;background:#12161e}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr.active{background:#1a2130}
+  tbody tr.soon-row td{color:#5b6376}
+  .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:8px;vertical-align:middle}
+  .hint{font-size:11px;color:var(--dim);text-align:center;line-height:1.8}
+  kbd{background:#1c222e;border:1px solid #2c3444;border-radius:5px;padding:1px 6px;font-size:10px;color:#c3cbdc}
+</style>
+</head>
+<body>
+
+<h1>🦖 <b>Nova-Dino</b> AI · medium / max</h1>
+
+<div class="wrap">
+  <canvas id="game" width="900" height="300"></canvas>
+
+  <div class="modes">
+    <button data-mode="human">👤 человек</button>
+    <button class="soon" disabled>
+      Nova-Dino-Lite-Player
+      <span class="soon-tag">coming soon</span>
+    </button>
+    <button data-mode="medium" class="on">Nova-Dino-Medium-Player</button>
+    <button data-mode="max">Nova-Dino-Max-Player</button>
+  </div>
+
+  <table>
+    <thead>
+      <tr><th>Модель</th><th>Рекорд</th><th>Последний</th><th>Забегов</th><th>Средний</th></tr>
+    </thead>
+    <tbody id="statsBody"></tbody>
+  </table>
+
+  <div class="hint">
+    <kbd>Space</kbd> / <kbd>↑</kbd> — прыжок &nbsp;·&nbsp; <kbd>↓</kbd> — присесть &nbsp;·&nbsp; клик по полю — прыжок<br>
+    <b style="color:#fbbf24">Nova-Dino-Medium-Player</b> — реактивная, часто отвлекается, тормозит и мажет по порогу &nbsp;·&nbsp;
+    <b style="color:#f87171">Nova-Dino-Max-Player</b> — фиксированный порог прыжка, не приседает, разбивается на скорости
+  </div>
+</div>
+
+<script>
+(() => {
+"use strict";
+
+/* ══════════════════════════════════════════════════════════════
+   КОНСТАНТЫ
+   ══════════════════════════════════════════════════════════════ */
+const W = 900, H = 300;
+const GROUND_Y   = 248;
+const DINO_X     = 72;
+const DINO_W     = 40;
+const NORM_H     = 44;
+const DUCK_H     = 26;
+const GRAVITY    = 0.72;
+const JUMP_V     = -12.2;
+const SPEED_START= 6.2;
+const SPEED_MAX  = 14.5;
+const ACCEL      = 0.0016;
+
+/* ══════════════════════════════════════════════════════════════
+   СПРАЙТЫ
+   ══════════════════════════════════════════════════════════════ */
+const DINO_BODY = [
+  "...........#####....",
+  "..........########..",
+  "..........########..",
+  "..........########..",
+  "..........########..",
+  "..........#####.....",
+  "..........########..",
+  "..........########..",
+  "#.........########..",
+  "##.......#########..",
+  "###.....##########..",
+  "####...###########..",
+  "#####.############..",
+  ".##################.",
+  "..#################.",
+  "...################.",
+  "....###############.",
+  ".....##############.",
+  ".....#############..",
+];
+const DINO_LEGS = [
+  [".....####....####...",
+   ".....###......###...",
+   ".....##........##..."],
+  [".....####....####...",
+   ".....###............",
+   ".....##............."],
+  [".....####....####...",
+   ".....###......###...",
+   ".....###......###..."],
+];
+const CACTUS = [
+  "....##....","....##....","....##....",
+  "#...##....","#...##....","#...##..#.",
+  "#...##..#.","#...##..#.","##..##..#.",
+  ".####...##","..###..###","....#####.",
+  "....####..","....##....","....##....",
+  "....##....","....##....","....##....",
+];
+
+/* ══════════════════════════════════════════════════════════════
+   CANVAS
+   ══════════════════════════════════════════════════════════════ */
+const cv  = document.getElementById('game');
+const ctx = cv.getContext('2d');
+
+function setupCanvas(){
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width  = W * dpr;
+  cv.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+setupCanvas();
+window.addEventListener('resize', () => setupCanvas());
+
+/* ══════════════════════════════════════════════════════════════
+   РИСОВАНИЕ
+   ══════════════════════════════════════════════════════════════ */
+function drawSprite(rows, x, y, s, color){
+  ctx.fillStyle = color;
+  for (let r = 0; r < rows.length; r++){
+    const row = rows[r];
+    let c = 0;
+    while (c < row.length){
+      if (row[c] === '#'){
+        let c2 = c;
+        while (c2 < row.length && row[c2] === '#') c2++;
+        ctx.fillRect(x + c*s, y + r*s, (c2 - c)*s, s);
+        c = c2;
+      } else c++;
+    }
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   ФИЗИКА
+   ══════════════════════════════════════════════════════════════ */
+function stepDino(d, jump, duck){
+  if (jump && d.onGround){
+    d.vy = JUMP_V;
+    d.onGround = false;
+    d.ducking = false;
+  }
+  if (!d.onGround){
+    d.vy += GRAVITY;
+    d.y  += d.vy;
+    if (d.y >= GROUND_Y - NORM_H){
+      d.y = GROUND_Y - NORM_H;
+      d.vy = 0;
+      d.onGround = true;
+    }
+  }
+  if (d.onGround){
+    d.ducking = !!duck;
+    d.y = GROUND_Y - (d.ducking ? DUCK_H : NORM_H);
+  } else {
+    d.ducking = false;
+  }
+}
+
+function dinoBox(d){
+  const h = d.ducking ? DUCK_H : NORM_H;
+  return { x: d.x + 7, y: d.y + 5, w: DINO_W - 14, h: h - 9 };
+}
+function obsBox(o){
+  return { x: o.x + 2, y: o.y + 2, w: o.w - 4, h: o.h - 4 };
+}
+function clearance(d, o){
+  const a = dinoBox(d), b = obsBox(o);
+  const dx = Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w));
+  const dy = Math.max(b.y - (a.y + a.h), a.y - (b.y + b.h));
+  return Math.max(dx, dy);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   СОСТОЯНИЕ
+   ══════════════════════════════════════════════════════════════ */
+const state = {
+  dino: null,
+  obstacles: [],
+  spawnDist: 0,
+  speed: SPEED_START,
+  score: 0,
+  frames: 0,
+  runFrame: 0,
+  groundOffset: 0,
+  dead: false,
+  deadTimer: 0,
+  mode: 'medium',                       // ← MEDIUM по умолчанию
+  lastAction: { jump:false, duck:false },
+  lastDebug:  null,
+};
+
+function reset(){
+  state.dino = { x: DINO_X, y: GROUND_Y - NORM_H, vy: 0, onGround: true, ducking: false };
+  state.obstacles = [];
+  state.spawnDist = 480;
+  state.speed = SPEED_START;
+  state.score = 0;
+  state.frames = 0;
+  state.runFrame = 0;
+  state.dead = false;
+  state.deadTimer = 0;
+  state.lastAction = { jump:false, duck:false };
+  state.lastDebug = null;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   СПАВН
+   ══════════════════════════════════════════════════════════════ */
+function spawnObstacle(){
+  const canBird = state.score > 280;
+
+  if (canBird && Math.random() < 0.30){
+    const r = Math.random();
+    let y;
+    if (r < 0.40)      y = GROUND_Y - 38;
+    else if (r < 0.80) y = GROUND_Y - 62;
+    else               y = GROUND_Y - 100;
+    state.obstacles.push({ type:'bird', x: W + 24, y, w: 44, h: 28 });
+  } else {
+    const large = Math.random() < 0.35;
+    const s  = large ? 2.8 : 2;
+    const cw = 10 * s, ch = 18 * s;
+    const n  = 1 + Math.floor(Math.random() * (large ? 2 : 3));
+    state.obstacles.push({
+      type:'cactus', x: W + 24, y: GROUND_Y - ch,
+      w: n * cw, h: ch, n, s, cw
+    });
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   ИИ
+   ══════════════════════════════════════════════════════════════ */
+const AI = {};
+
+/* ─────────── MEDIUM — стала ещё тупее ───────────
+   Увеличено:
+     • шанс «отвлечься»:   15% → 22%
+     • шанс «залипнуть»:   11% → 16%
+     • джиттер порога:     ±4 → ±6 кадров
+     • misread птицы:      3%  → 7%
+     • НОВОЕ: 4% шанс вообще проигнорировать кактус
+       (не заметить препятствие на земле в одном кадре)
+   Теперь MEDIUM заметно чаще ошибается. */
+AI.medium = function(g){
+  const d = g.dino;
+  const act = { jump:false, duck:false };
+
+  // 22% шанс «отвлечься» — модель ничего не делает этот кадр
+  if (Math.random() < 0.22){
+    return { ...act, debug: { note: 'distracted' } };
+  }
+
+  // 16% шанс "залипнуть" — задержка реакции на этот кадр
+  const lag = Math.random() < 0.16;
+
+  let near = null, nd = Infinity;
+  for (const o of g.obstacles){
+    if (o.x + o.w < d.x) continue;
+    const dist = o.x - (d.x + DINO_W);
+    if (dist < nd){ nd = dist; near = o; }
+  }
+  if (!near || nd > 1400) return { ...act, debug: { note: 'idle' } };
+
+  // 4% шанс не заметить кактус вообще
+  if (near.type === 'cactus' && Math.random() < 0.04){
+    return { ...act, debug: { note: 'cactus-blind' } };
+  }
+
+  const speed = Math.max(g.speed, 1);
+  const ttc   = nd / speed;
+  const tPass = (nd + near.w + DINO_W) / speed;
+
+  // Джиттер порога: ±6 кадров
+  const jitter = (Math.random() - 0.5) * 12;
+
+  const standTop = GROUND_Y - NORM_H;
+
+  if (near.type === 'bird'){
+    // 7% шанс не распознать птицу и впустую прыгнуть
+    if (Math.random() < 0.07){
+      act.jump = true;
+      return { ...act, debug: { note: 'bird-misread' } };
+    }
+
+    const bottom = near.y + near.h;
+    if (bottom <= standTop + 4){
+      return { ...act, debug: { note: 'bird-high' } };
+    }
+    if (bottom <= GROUND_Y - DUCK_H - 4){
+      if (!lag && ttc < 12 + jitter) act.duck = true;
+      return { ...act, debug: { note: 'bird-mid', ttc: ttc.toFixed(1) } };
+    }
+    if (!lag && ttc < 11 + jitter) act.jump = true;
+    return { ...act, debug: { note: 'bird-low', ttc: ttc.toFixed(1) } };
+  }
+
+  const needH = (GROUND_Y - near.y) + 8;
+  const V = Math.abs(JUMP_V), G = GRAVITY;
+  const disc = V*V - 2*G*needH;
+  if (disc < 0) return { ...act, debug: { note: 'cactus-too-tall' } };
+
+  const sq = Math.sqrt(disc);
+  const t1 = (V - sq) / G;
+  const tAir = 2 * V / G;
+
+  if (tPass > tAir) return { ...act, debug: { note: 'cactus-wont-clear' } };
+  if (!lag && ttc <= t1 + 0.9 + jitter) act.jump = true;
+  return { ...act, debug: { note: 'cactus', ttc: ttc.toFixed(1) } };
+};
+
+/* ─────────── MAX — слабая модель (фиксированный порог) ─────────── */
+AI.max = function(g){
+  const d = g.dino;
+  const act = { jump:false, duck:false };
+
+  let near = null, nd = Infinity;
+  for (const o of g.obstacles){
+    if (o.x + o.w < d.x) continue;
+    const dist = o.x - (d.x + DINO_W);
+    if (dist < nd){ nd = dist; near = o; }
+  }
+  if (!near) return { ...act, debug: { note: 'idle' } };
+
+  if (near.type === 'bird'){
+    if (nd < 40) act.jump = true;
+    return { ...act, debug: { note: 'bird' } };
+  }
+
+  if (nd < 52) act.jump = true;
+  return { ...act, debug: { note: 'cactus', nd: Math.round(nd) } };
+};
+
+/* ══════════════════════════════════════════════════════════════
+   СТАТИСТИКА
+   ══════════════════════════════════════════════════════════════ */
+const stats = {
+  human:  { name:'Человек',                 best:0, last:0, runs:0, sum:0, color:'#8b93a7' },
+  medium: { name:'Nova-Dino-Medium-Player', best:0, last:0, runs:0, sum:0, color:'#fbbf24' },
+  max:    { name:'Nova-Dino-Max-Player',    best:0, last:0, runs:0, sum:0, color:'#f87171' },
+};
+const statsBody = document.getElementById('statsBody');
+
+function renderStats(){
+  statsBody.innerHTML = Object.entries(stats).map(([k,s]) => `
+    <tr class="${k === state.mode ? 'active' : ''}">
+      <td><span class="dot" style="background:${s.color}"></span>${s.name}</td>
+      <td>${s.best}</td>
+      <td>${s.last}</td>
+      <td>${s.runs}</td>
+      <td>${s.runs ? Math.round(s.sum / s.runs) : 0}</td>
+    </tr>`).join('') + `
+    <tr class="soon-row">
+      <td><span class="dot" style="background:#3a4050"></span>Nova-Dino-Lite-Player</td>
+      <td>—</td><td>—</td><td>—</td><td>—</td>
+    </tr>`;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   ОДИН ШАГ
+   ══════════════════════════════════════════════════════════════ */
+function update(){
+  if (state.dead){
+    state.deadTimer++;
+    if (state.mode !== 'human' && state.deadTimer > 42) reset();
+    return;
+  }
+
+  const d = state.dino;
+
+  let action;
+  if (state.mode === 'human'){
+    action = { jump: keys.jump, duck: keys.duck };
+  } else {
+    action = AI[state.mode](state);
+    state.lastDebug = action.debug || null;
+  }
+  state.lastAction = action;
+
+  stepDino(d, action.jump, action.duck);
+
+  state.speed = Math.min(SPEED_MAX, state.speed + ACCEL);
+  for (const o of state.obstacles) o.x -= state.speed;
+  state.obstacles = state.obstacles.filter(o => o.x + o.w > -60);
+
+  state.spawnDist -= state.speed;
+  if (state.spawnDist <= 0){
+    spawnObstacle();
+    state.spawnDist = state.speed * (45 + Math.random() * 45);
+  }
+
+  for (const o of state.obstacles){
+    if (clearance(d, o) <= 0){ die(); return; }
+  }
+
+  state.score += state.speed * 0.03;
+  state.frames++;
+  state.runFrame++;
+  state.groundOffset = (state.groundOffset + state.speed) % 40;
+}
+
+function die(){
+  state.dead = true;
+  state.deadTimer = 0;
+  const s = Math.floor(state.score);
+  const st = stats[state.mode];
+  st.runs++; st.sum += s; st.last = s;
+  if (s > st.best) st.best = s;
+  renderStats();
+}
+
+/* ══════════════════════════════════════════════════════════════
+   РЕНДЕР
+   ══════════════════════════════════════════════════════════════ */
+function render(){
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#f7f7f7';
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.fillStyle = '#535353';
+  ctx.fillRect(0, GROUND_Y, W, 2);
+  ctx.fillStyle = '#c9c9c9';
+  const off = state.groundOffset;
+  for (let x = -off; x < W + 40; x += 40) ctx.fillRect(x, GROUND_Y + 7, 13, 2);
+  for (let x = -((off * 0.6) % 90); x < W + 90; x += 90) ctx.fillRect(x + 26, GROUND_Y + 15, 6, 2);
+
+  for (const o of state.obstacles){
+    if (o.type === 'cactus'){
+      for (let i = 0; i < o.n; i++){
+        drawSprite(CACTUS, o.x + i * o.cw, o.y, o.s, '#535353');
+      }
+    } else {
+      drawBird(o);
+    }
+  }
+
+  drawDino();
+  drawHUD();
+}
+
+function drawBird(o){
+  const cx = o.x, cy = o.y, w = o.w, h = o.h;
+  const flap = Math.floor(state.runFrame / 7) % 2;
+  ctx.fillStyle = '#535353';
+
+  ctx.beginPath();
+  ctx.ellipse(cx + w*0.55, cy + h*0.42, w*0.36, h*0.22, 0, 0, Math.PI*2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(cx + w*0.24, cy + h*0.34, w*0.16, h*0.17, 0, 0, Math.PI*2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(cx + w*0.10, cy + h*0.32);
+  ctx.lineTo(cx - w*0.08, cy + h*0.42);
+  ctx.lineTo(cx + w*0.12, cy + h*0.50);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(cx + w*0.85, cy + h*0.36);
+  ctx.lineTo(cx + w*1.02, cy + h*0.30);
+  ctx.lineTo(cx + w*0.88, cy + h*0.52);
+  ctx.closePath();
+  ctx.fill();
+  const wy = flap ? cy - h*0.28 : cy + h*0.85;
+  ctx.beginPath();
+  ctx.moveTo(cx + w*0.38, cy + h*0.42);
+  ctx.lineTo(cx + w*0.62, wy);
+  ctx.lineTo(cx + w*0.78, cy + h*0.46);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawDino(){
+  const d = state.dino;
+  const dead = state.dead;
+  const color = dead ? '#c0392b' : '#535353';
+
+  let legIdx = 0;
+  if (!d.onGround) legIdx = 2;
+  else if (!dead)  legIdx = Math.floor(state.runFrame / 6) % 2;
+
+  const sx = d.x, sy = d.y;
+  const s = 2;
+
+  ctx.save();
+  if (d.ducking){
+    ctx.translate(sx, GROUND_Y);
+    ctx.scale(1.18, DUCK_H / NORM_H);
+    ctx.translate(-sx, -GROUND_Y);
+  }
+
+  drawSprite(DINO_BODY, sx, sy, s, color);
+  drawSprite(DINO_LEGS[legIdx], sx, sy + 19*s, s, color);
+
+  ctx.fillStyle = '#f7f7f7';
+  ctx.fillRect(sx + 14*s, sy + 3*s, s, s);
+
+  ctx.restore();
+}
+
+function drawHUD(){
+  ctx.fillStyle = '#535353';
+  ctx.font = 'bold 17px ui-monospace, Menlo, Consolas, monospace';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'top';
+  ctx.fillText(String(Math.floor(state.score)).padStart(5, '0'), W - 22, 22);
+
+  const meta = {
+    human:  ['ЧЕЛОВЕК',                  '#8b93a7'],
+    medium: ['NOVA-DINO-MEDIUM-PLAYER',  '#c9920a'],
+    max:    ['NOVA-DINO-MAX-PLAYER',     '#c0392b'],
+  }[state.mode];
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = meta[1];
+  ctx.font = 'bold 12px ui-monospace, Menlo, Consolas, monospace';
+  ctx.fillText('◉ ' + meta[0], 22, 24);
+
+  const a = state.lastAction;
+  const label = a.duck ? 'DUCK' : (a.jump ? 'JUMP' : '—');
+  ctx.fillStyle = '#b9b9b9';
+  ctx.font = 'bold 11px ui-monospace, Menlo, Consolas, monospace';
+  ctx.fillText(label, 22, 44);
+
+  if (state.lastDebug && state.mode !== 'human'){
+    const dbg = state.lastDebug;
+    let txt = dbg.note || '';
+    if (dbg.ttc !== undefined) txt += ' · ttc ' + dbg.ttc;
+    else if (dbg.nd !== undefined) txt += ' · nd ' + dbg.nd;
+    ctx.fillStyle = '#9a9a9a';
+    ctx.font = '10px ui-monospace, Menlo, Consolas, monospace';
+    ctx.fillText(txt, 22, 62);
+  }
+
+  if (state.dead){
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(247,247,247,0.72)';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.fillStyle = '#535353';
+    ctx.font = 'bold 30px ui-monospace, Menlo, Consolas, monospace';
+    ctx.fillText('G A M E   O V E R', W/2, H/2 - 34);
+
+    ctx.font = 'bold 16px ui-monospace, Menlo, Consolas, monospace';
+    ctx.fillStyle = '#7a7a7a';
+    const sub = state.mode === 'human' ? 'пробел — заново' : 'перезапуск...';
+    ctx.fillText(sub, W/2, H/2 + 6);
+
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'top';
+  }
+  ctx.textBaseline = 'alphabetic';
+}
+
+/* ══════════════════════════════════════════════════════════════
+   ВВОД
+   ══════════════════════════════════════════════════════════════ */
+const keys = { jump:false, duck:false };
+
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW'){
+    e.preventDefault();
+    keys.jump = true;
+    if (state.dead && state.mode === 'human') reset();
+  }
+  if (e.code === 'ArrowDown' || e.code === 'KeyS'){
+    e.preventDefault();
+    keys.duck = true;
+  }
+});
+window.addEventListener('keyup', e => {
+  if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') keys.jump = false;
+  if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.duck = false;
+});
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (state.mode !== 'human') return;
+  if (state.dead) reset();
+  else keys.jump = true;
+});
+window.addEventListener('pointerup', () => { keys.jump = false; });
+
+// Переключение моделей (только для кнопок с data-mode)
+document.querySelectorAll('.modes button[data-mode]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.modes button').forEach(b => b.classList.remove('on'));
+    btn.classList.add('on');
+    state.mode = btn.dataset.mode;
+    keys.jump = false; keys.duck = false;
+    reset();
+    renderStats();
+  });
+});
+
+/* ══════════════════════════════════════════════════════════════
+   ГЛАВНЫЙ ЦИКЛ
+   ══════════════════════════════════════════════════════════════ */
+let lastTs = 0, accumulator = 0;
+const STEP = 1000 / 60;
+
+function loop(ts){
+  requestAnimationFrame(loop);
+  if (!lastTs) lastTs = ts;
+  let dt = ts - lastTs;
+  lastTs = ts;
+  if (dt > 120) dt = 120;
+
+  accumulator += dt;
+  let guard = 0;
+  while (accumulator >= STEP && guard++ < 5){
+    update();
+    accumulator -= STEP;
+  }
+  render();
+}
+
+/* ══════════════════════════════════════════════════════════════
+   СТАРТ
+   ══════════════════════════════════════════════════════════════ */
+reset();
+renderStats();
+requestAnimationFrame(loop);
+
+})();
+</script>
+<script src="nova-icons.js"></script>
+</body>
+</html>

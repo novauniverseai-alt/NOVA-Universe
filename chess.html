@@ -1,0 +1,1740 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Nova Chess</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg-1: #0a0e1a; --bg-2: #131a2e; --bg-3: #1a2340;
+    --accent-1: #60a5fa; --accent-2: #a78bfa; --accent-3: #f472b6;
+    --gold: #fbbf24; --green: #34d399; --red: #ef4444;
+    --text: #e8eefc; --text-dim: #8ea3c9; --text-mute: #5c6f92;
+    --glass: rgba(255,255,255,0.04); --glass-border: rgba(255,255,255,0.08);
+    --glass-hi: rgba(255,255,255,0.10);
+  }
+  html, body { height: 100%; }
+  body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background: #0a0e1a; color: var(--text);
+    min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+    padding: 24px 16px 40px; position: relative; overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  body::before {
+    content: ''; position: fixed; inset: 0; z-index: -2; pointer-events: none;
+    background:
+      radial-gradient(ellipse 80% 60% at 20% -10%, rgba(96,165,250,0.18), transparent 60%),
+      radial-gradient(ellipse 70% 60% at 85% 10%, rgba(167,139,250,0.16), transparent 60%),
+      radial-gradient(ellipse 60% 50% at 50% 110%, rgba(244,114,182,0.10), transparent 60%),
+      radial-gradient(ellipse 100% 80% at 50% 50%, #131a2e 0%, #0a0e1a 70%);
+  }
+  body::after {
+    content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.012) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.012) 1px, transparent 1px);
+    background-size: 44px 44px;
+    mask-image: radial-gradient(ellipse at center, black 20%, transparent 80%);
+    -webkit-mask-image: radial-gradient(ellipse at center, black 20%, transparent 80%);
+  }
+  .header { text-align: center; margin-bottom: 20px; }
+  h1 {
+    font-size: clamp(1.8rem, 4vw, 2.5rem); font-weight: 800; letter-spacing: -0.02em;
+    background: linear-gradient(135deg, #93c5fd 0%, #c4b5fd 40%, #f9a8d4 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    margin-bottom: 6px; filter: drop-shadow(0 4px 24px rgba(147,197,253,0.3));
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+  }
+  .logo-icon {
+    width: clamp(2rem, 4.4vw, 2.8rem);
+    height: clamp(2rem, 4.4vw, 2.8rem);
+    flex-shrink: 0;
+    filter: drop-shadow(0 0 14px rgba(251,191,36,0.35));
+  }
+  .subtitle { color: var(--text-dim); font-size: 0.82rem; letter-spacing: 0.02em; }
+
+  .panel {
+    display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-bottom: 18px;
+    background: var(--glass); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    padding: 8px; border-radius: 16px; border: 1px solid var(--glass-border);
+    box-shadow: 0 4px 24px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.04);
+  }
+  .models { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .model-btn {
+    cursor: pointer; border: 1px solid transparent; background: transparent;
+    color: var(--text-dim); padding: 10px 16px; border-radius: 10px;
+    font-size: 0.78rem; font-weight: 500; font-family: inherit;
+    transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+    text-align: center; line-height: 1.25; max-width: 200px;
+    position: relative; overflow: hidden; white-space: nowrap;
+  }
+  .model-btn small { display: block; font-size: 0.62rem; opacity: 0.55; margin-top: 3px; font-weight: 400; }
+  .model-btn:hover { background: var(--glass-hi); color: var(--text); }
+  .model-btn.active {
+    background: linear-gradient(135deg, rgba(96,165,250,0.22), rgba(167,139,250,0.22));
+    border-color: rgba(147,197,253,0.4); color: #fff;
+    box-shadow: 0 0 0 1px rgba(147,197,253,0.15), 0 8px 24px rgba(96,165,250,0.18), inset 0 1px 0 rgba(255,255,255,0.1);
+  }
+
+  .status-wrap {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    margin-bottom: 18px; min-height: 44px; padding: 8px 20px;
+    background: var(--glass); border: 1px solid var(--glass-border); border-radius: 12px;
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    min-width: 280px; max-width: 90vw;
+  }
+  .turn-dot {
+    width: 10px; height: 10px; border-radius: 50%; background: #fff;
+    box-shadow: 0 0 12px rgba(255,255,255,0.7); flex-shrink: 0;
+    transition: all 0.3s ease;
+  }
+  .turn-dot.black {
+    background: #1a1f2e;
+    box-shadow: 0 0 12px rgba(255,255,255,0.15), inset 0 0 0 1.5px rgba(255,255,255,0.3);
+  }
+  .turn-dot.thinking { animation: pulse-dot 1.2s ease-in-out infinite; }
+  @keyframes pulse-dot {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.3); opacity: 0.6; }
+  }
+  .status { font-size: 0.88rem; font-weight: 500; text-align: center; color: var(--text); line-height: 1.35; }
+  .status.thinking { color: var(--gold); }
+  .status.over { color: var(--accent-3); font-weight: 700; }
+  .status .depth {
+    font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; color: var(--text-mute);
+    display: block; margin-top: 3px; letter-spacing: 0.02em; font-weight: 500;
+  }
+
+  .board-wrap { display: flex; align-items: flex-start; gap: 8px; margin: 0 auto; }
+  .ranks-col {
+    display: grid; grid-template-rows: repeat(8, 1fr);
+    height: min(80vw, 540px);
+    font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-weight: 600;
+    color: var(--text-mute); align-items: center; justify-items: center;
+    padding-top: 26px; letter-spacing: 0.05em; user-select: none;
+  }
+  .board-and-files { display: flex; flex-direction: column; gap: 6px; }
+  .files-row {
+    display: grid; grid-template-columns: repeat(8, 1fr);
+    width: min(80vw, 540px);
+    font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-weight: 600;
+    color: var(--text-mute); text-align: center; height: 20px; align-items: center;
+    letter-spacing: 0.05em; user-select: none;
+  }
+  .board-outer {
+    position: relative; padding: 8px;
+    background: linear-gradient(145deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+    border: 1px solid rgba(255,255,255,0.08); border-radius: 14px;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.5), 0 10px 30px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.08);
+    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    animation: board-in 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  @keyframes board-in {
+    from { opacity: 0; transform: translateY(10px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  #board {
+    display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr);
+    width: min(78vw, 524px); height: min(78vw, 524px);
+    border-radius: 6px; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.4);
+  }
+  .sq {
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+    user-select: none; position: relative; line-height: 1;
+    transition: background 0.15s ease, box-shadow 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .light { background: linear-gradient(135deg, #eef2f9 0%, #dbe3f0 100%); }
+  .dark  { background: linear-gradient(135deg, #6f87ad 0%, #5b7196 100%); }
+  .lastmove.light { background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); }
+  .lastmove.dark  { background: linear-gradient(135deg, #b8973f 0%, #a0822f 100%); }
+  .sel.light, .sel.dark {
+    background: linear-gradient(135deg, #fcd34d 0%, #f59e0b 100%) !important;
+    box-shadow: inset 0 0 0 2px rgba(255,255,255,0.4), 0 0 20px rgba(251,191,36,0.5);
+    z-index: 2;
+  }
+  .check {
+    background: radial-gradient(circle at center, #fca5a5 0%, #ef4444 60%, #b91c1c 100%) !important;
+    animation: pulse-check 1.4s ease-in-out infinite; z-index: 1;
+  }
+  @keyframes pulse-check {
+    0%, 100% { box-shadow: inset 0 0 30px rgba(255,255,255,0.3); }
+    50% { box-shadow: inset 0 0 40px rgba(255,255,255,0.6), 0 0 20px rgba(239,68,68,0.6); }
+  }
+  .hint::after {
+    content: ''; position: absolute; width: 30%; height: 30%; border-radius: 50%;
+    background: radial-gradient(circle, rgba(52,211,153,0.95), rgba(16,185,129,0.7));
+    box-shadow: 0 0 14px rgba(52,211,153,0.7), 0 0 4px rgba(16,185,129,1);
+    animation: hint-pop 0.3s cubic-bezier(0.4, 0, 0.2, 1); pointer-events: none;
+  }
+  @keyframes hint-pop { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .capture::after {
+    content: ''; position: absolute; inset: 6%; border-radius: 50%;
+    border: 4px solid rgba(239,68,68,0.9); box-sizing: border-box;
+    box-shadow: 0 0 16px rgba(239,68,68,0.6), inset 0 0 12px rgba(239,68,68,0.4);
+    animation: capture-pop 0.3s cubic-bezier(0.4, 0, 0.2, 1); pointer-events: none;
+  }
+  @keyframes capture-pop { from { transform: scale(1.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+  /* ==== SVG-ФИГУРЫ ==== */
+  .piece-svg {
+    width: 82%;
+    height: 82%;
+    display: block;
+    pointer-events: none;
+  }
+  .piece-white .piece-svg {
+    filter: drop-shadow(0 2px 3px rgba(0,0,0,0.45)) drop-shadow(0 1px 1px rgba(0,0,0,0.5));
+  }
+  .piece-black .piece-svg {
+    filter: drop-shadow(0 2px 3px rgba(0,0,0,0.55)) drop-shadow(0 1px 1px rgba(255,255,255,0.08));
+  }
+
+  .controls { margin-top: 22px; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  button.ctrl {
+    cursor: pointer; background: var(--glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--glass-border); color: var(--text);
+    padding: 11px 20px; border-radius: 11px; font-size: 0.85rem; font-weight: 600;
+    font-family: inherit; transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+    display: inline-flex; align-items: center; gap: 8px;
+  }
+  button.ctrl svg { width: 14px; height: 14px; flex-shrink: 0; }
+  button.ctrl:hover {
+    background: var(--glass-hi); border-color: rgba(147,197,253,0.35);
+    transform: translateY(-1px); box-shadow: 0 8px 20px rgba(96,165,250,0.15);
+  }
+  button.ctrl.primary {
+    background: linear-gradient(135deg, rgba(96,165,250,0.25), rgba(167,139,250,0.25));
+    border-color: rgba(147,197,253,0.4);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), 0 4px 16px rgba(96,165,250,0.15);
+  }
+  button.ctrl.primary:hover {
+    background: linear-gradient(135deg, rgba(96,165,250,0.35), rgba(167,139,250,0.35));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.15), 0 8px 24px rgba(96,165,250,0.25);
+  }
+  .footer {
+    margin-top: 26px; font-family: 'JetBrains Mono', monospace; font-size: 0.68rem;
+    color: var(--text-mute); letter-spacing: 0.05em; text-align: center; line-height: 1.6;
+  }
+  .footer b { color: var(--text-dim); font-weight: 600; }
+  @media (max-width: 600px) {
+    body { padding: 14px 8px 24px; }
+    .model-btn { padding: 8px 10px; font-size: 0.7rem; max-width: 150px; }
+    .model-btn small { font-size: 0.55rem; }
+    .panel { padding: 6px; gap: 8px; }
+    .status-wrap { padding: 6px 14px; min-width: 0; }
+    button.ctrl { padding: 9px 14px; font-size: 0.8rem; }
+    .ranks-col, .files-row { font-size: 0.65rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>
+    <svg class="logo-icon" viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <linearGradient id="logoGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#f472b6"/>
+          <stop offset="50%" stop-color="#a78bfa"/>
+          <stop offset="100%" stop-color="#fbbf24"/>
+        </linearGradient>
+      </defs>
+      <g fill="url(#logoGrad)">
+        <path d="M 12 39 L 12 32 Q 14 26 17 22 Q 15 18 16 14 Q 18 10 24 9 L 26 5 Q 27 4 28 5 L 28 9 L 31 8 Q 32 8 32 9 L 31 12 Q 33 13 33 16 Q 33 19 31 21 Q 30 22 30 24 L 30 32 L 33 33 L 33 39 Z"/>
+      </g>
+    </svg>
+    Nova Chess
+  </h1>
+  <div class="subtitle">Выберите модель ИИ и играйте белыми</div>
+</div>
+
+<div class="panel">
+  <div class="models" id="models">
+    <div class="model-btn active" data-level="0">Nova Chess Lite-Player<small>новичок</small></div>
+    <div class="model-btn" data-level="1">Nova Chess Medium-Player<small>клубный уровень</small></div>
+    <div class="model-btn" data-level="2">Nova Chess Max-Player<small>чемпион · ~3000 Elo</small></div>
+  </div>
+</div>
+
+<div class="status-wrap">
+  <div class="turn-dot" id="turnDot"></div>
+  <div class="status" id="status">Ваш ход (белые)</div>
+</div>
+
+<div class="board-wrap">
+  <div class="ranks-col" id="ranksLeft"></div>
+  <div class="board-and-files">
+    <div class="files-row" id="filesTop"></div>
+    <div class="board-outer"><div id="board"></div></div>
+    <div class="files-row" id="filesBottom"></div>
+  </div>
+</div>
+
+<div class="controls">
+  <button class="ctrl primary" id="newGame">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M 12 5 L 12 19 M 5 12 L 19 12"/>
+    </svg>
+    Новая партия
+  </button>
+  <button class="ctrl" id="undo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M 19 12 L 5 12"/>
+      <path d="M 11 6 L 5 12 L 11 18"/>
+    </svg>
+    Отменить ход
+  </button>
+</div>
+
+<div class="footer"><b>Nova Chess Engine</b> · TT + SEE + LMR + Singular Extensions</div>
+
+<script>
+/* ============================================================
+   SVG-ИКОНКИ ШАХМАТНЫХ ФИГУР (viewBox 0 0 45 45)
+   ============================================================ */
+const PIECE_SVG = {
+  P: '<circle cx="22.5" cy="13" r="5.5"/>' +
+     '<path d="M 14 21 Q 22.5 17.5 31 21 L 29 29 L 16 29 Z"/>' +
+     '<rect x="13" y="29" width="19" height="3" rx="1"/>' +
+     '<rect x="10" y="32" width="25" height="5" rx="1.5"/>',
+
+  R: '<path d="M 10 13 L 10 6 L 14 6 L 14 10 L 18 10 L 18 6 L 27 6 L 27 10 L 31 10 L 31 6 L 35 6 L 35 13 Z"/>' +
+     '<path d="M 12 13 L 33 13 L 31 16 L 14 16 Z"/>' +
+     '<path d="M 15 16 L 30 16 L 28 30 L 17 30 Z"/>' +
+     '<rect x="13" y="30" width="19" height="3" rx="1"/>' +
+     '<rect x="10" y="33" width="25" height="5" rx="1.5"/>',
+
+  N: '<path d="M 12 39 L 12 32 Q 14 26 17 22 Q 15 18 16 14 Q 18 10 24 9 L 26 5 Q 27 4 28 5 L 28 9 L 31 8 Q 32 8 32 9 L 31 12 Q 33 13 33 16 Q 33 19 31 21 Q 30 22 30 24 L 30 32 L 33 33 L 33 39 Z"/>' +
+     '<circle cx="19.5" cy="14" r="0.9" fill="#0a0e1a" stroke="none"/>',
+
+  B: '<circle cx="22.5" cy="7.5" r="2.2"/>' +
+     '<path d="M 22.5 10 C 17.5 11 14 15 14 20 C 14 24 17 27 17 30 L 28 30 C 28 27 31 24 31 20 C 31 15 27.5 11 22.5 10 Z"/>' +
+     '<path d="M 17 18 L 28 18" stroke-width="1.2" fill="none"/>' +
+     '<rect x="14" y="30" width="17" height="3" rx="1"/>' +
+     '<rect x="11" y="33" width="23" height="5" rx="1.5"/>',
+
+  Q: '<circle cx="10.5" cy="10" r="1.8"/>' +
+     '<circle cx="16" cy="8" r="1.8"/>' +
+     '<circle cx="22.5" cy="7" r="2"/>' +
+     '<circle cx="29" cy="8" r="1.8"/>' +
+     '<circle cx="34.5" cy="10" r="1.8"/>' +
+     '<path d="M 10.5 11 L 16 9 L 22.5 8 L 29 9 L 34.5 11 L 33 20 L 12 20 Z"/>' +
+     '<path d="M 13 20 L 32 20 L 30 30 L 15 30 Z"/>' +
+     '<rect x="13" y="30" width="19" height="3" rx="1"/>' +
+     '<rect x="10" y="33" width="25" height="5" rx="1.5"/>',
+
+  K: '<rect x="21.4" y="2" width="2.2" height="9" rx="1"/>' +
+     '<rect x="17.5" y="5.2" width="9.8" height="2.2" rx="1"/>' +
+     '<path d="M 13 14 L 22.5 9 L 32 14 L 30 22 L 15 22 Z"/>' +
+     '<path d="M 15 22 L 30 22 L 28 30 L 17 30 Z"/>' +
+     '<rect x="13" y="30" width="19" height="3" rx="1"/>' +
+     '<rect x="10" y="33" width="25" height="5" rx="1.5"/>'
+};
+
+function pieceSVG(piece){
+  const isWhite = piece[0] === 'w';
+  const t = piece[1];
+  const fill = isWhite ? '#ffffff' : '#1a1f2e';
+  const stroke = isWhite ? '#0a0e1a' : '#e8eefc';
+  return `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg" class="piece-svg" aria-hidden="true">` +
+    `<g fill="${fill}" stroke="${stroke}" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round">` +
+    PIECE_SVG[t] +
+    `</g></svg>`;
+}
+
+/* ============================================================
+   ШАХМАТНАЯ ЛОГИКА
+   ============================================================ */
+const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
+function parseFEN(fen){
+  const parts = fen.split(' ');
+  const placement = parts[0], turn = parts[1];
+  const castling = parts[2] || '-', ep = parts[3] || '-';
+  const half = parts[4] || '0', full = parts[5] || '1';
+  const board = new Array(64).fill(null);
+  let i = 0;
+  for (const ch of placement){
+    if (ch === '/') continue;
+    if (/\d/.test(ch)) i += parseInt(ch);
+    else {
+      const c = ch === ch.toUpperCase() ? 'w' : 'b';
+      board[i] = c + ch.toUpperCase();
+      i++;
+    }
+  }
+  return {
+    board, turn,
+    castling: castling === '-' ? '' : castling,
+    ep: ep === '-' ? -1 : algToIdx(ep),
+    halfmove: parseInt(half), fullmove: parseInt(full)
+  };
+}
+
+function idxToAlg(i){ return "abcdefgh"[i%8] + (8 - Math.floor(i/8)); }
+function algToIdx(a){ return (8 - parseInt(a[1]))*8 + "abcdefgh".indexOf(a[0]); }
+
+const KNIGHT_D = [-17,-15,-10,-6,6,10,15,17];
+const KING_D   = [-9,-8,-7,-1,1,7,8,9];
+const BISHOP_D = [-9,-7,7,9];
+const ROOK_D   = [-8,-1,1,8];
+
+function color(p){ return p ? p[0] : null; }
+function type(p){ return p ? p[1] : null; }
+function inside(idx){ return idx >= 0 && idx < 64; }
+
+function generateMoves(state, onlyColor, capturesOnly){
+  const moves = [];
+  const board = state.board, turn = state.turn;
+  const castling = state.castling, ep = state.ep;
+  const c = onlyColor || turn;
+  const add = (from,to,promo)=> moves.push({from,to,promo:promo||null});
+
+  for (let i=0;i<64;i++){
+    const p = board[i];
+    if (!p || color(p) !== c) continue;
+    const t = type(p);
+    const white = c === 'w';
+    const dir = white ? -8 : 8;
+
+    if (t === 'P'){
+      const startRank = white ? 6 : 1;
+      const promoRank = white ? 0 : 7;
+      const one = i + dir;
+      if (inside(one) && !board[one]){
+        if (!capturesOnly){
+          if (Math.floor(one/8) === promoRank){
+            add(i,one,'Q'); add(i,one,'R'); add(i,one,'B'); add(i,one,'N');
+          } else add(i,one);
+        }
+        const two = i + dir*2;
+        if (!capturesOnly && Math.floor(i/8) === startRank && !board[two]) add(i,two);
+      }
+      for (const d of [-1,1]){
+        const tgt = one + d;
+        if (!inside(tgt)) continue;
+        if (Math.abs((tgt%8) - (i%8)) !== 1) continue;
+        if (board[tgt] && color(board[tgt]) !== c){
+          if (Math.floor(tgt/8) === promoRank){
+            add(i,tgt,'Q'); add(i,tgt,'R'); add(i,tgt,'B'); add(i,tgt,'N');
+          } else add(i,tgt);
+        } else if (!capturesOnly && tgt === ep && !board[tgt]){
+          add(i,tgt,'EP');
+        }
+      }
+    }
+    else if (t === 'N'){
+      for (const d of KNIGHT_D){
+        const tgt = i + d;
+        if (!inside(tgt)) continue;
+        const fd = i%8, td = tgt%8;
+        const rd = Math.abs(Math.floor(i/8)-Math.floor(tgt/8));
+        if (Math.abs(fd-td) + rd !== 3) continue;
+        if (board[tgt]){
+          if (color(board[tgt]) !== c) add(i,tgt);
+        } else if (!capturesOnly) add(i,tgt);
+      }
+    }
+    else if (t === 'B' || t === 'R' || t === 'Q'){
+      const dirs = t==='B'?BISHOP_D : t==='R'?ROOK_D : [...BISHOP_D,...ROOK_D];
+      for (const d of dirs){
+        let cur = i;
+        while (true){
+          const next = cur + d;
+          if (!inside(next)) break;
+          const fc = cur%8, nc = next%8;
+          if (Math.abs(nc-fc) > 1) break;
+          cur = next;
+          if (!board[cur]){
+            if (!capturesOnly) add(i,cur);
+          } else {
+            if (color(board[cur]) !== c) add(i,cur);
+            break;
+          }
+        }
+      }
+    }
+    else if (t === 'K'){
+      for (const d of KING_D){
+        const tgt = i + d;
+        if (!inside(tgt)) continue;
+        if (Math.abs((i%8)-(tgt%8)) > 1) continue;
+        if (board[tgt]){
+          if (color(board[tgt]) !== c) add(i,tgt);
+        } else if (!capturesOnly) add(i,tgt);
+      }
+      if (!capturesOnly){
+        const homeRank = white ? 7 : 0;
+        if (Math.floor(i/8) === homeRank && i%8 === 4){
+          const rights = castling;
+          if (white){
+            if (rights.includes('K') && !board[61] && !board[62] &&
+                board[63] === 'wR' && !isAttacked(board,60,'b') && !isAttacked(board,61,'b') && !isAttacked(board,62,'b'))
+              add(60,62,'K');
+            if (rights.includes('Q') && !board[59] && !board[58] && !board[57] &&
+                board[56] === 'wR' && !isAttacked(board,60,'b') && !isAttacked(board,59,'b') && !isAttacked(board,58,'b'))
+              add(60,58,'K');
+          } else {
+            if (rights.includes('k') && !board[5] && !board[6] &&
+                board[7] === 'bR' && !isAttacked(board,4,'w') && !isAttacked(board,5,'w') && !isAttacked(board,6,'w'))
+              add(4,6,'K');
+            if (rights.includes('q') && !board[3] && !board[2] && !board[1] &&
+                board[0] === 'bR' && !isAttacked(board,4,'w') && !isAttacked(board,3,'w') && !isAttacked(board,2,'w'))
+              add(4,2,'K');
+          }
+        }
+      }
+    }
+  }
+  return moves;
+}
+
+function findKing(board, c){
+  const target = c + 'K';
+  for (let i=0;i<64;i++) if (board[i] === target) return i;
+  return -1;
+}
+
+function isAttacked(board, sq, byColor){
+  const pawnDir = byColor === 'w' ? 1 : -1;
+  for (const d of [-1,1]){
+    const from = sq + pawnDir*8 + d;
+    if (!inside(from)) continue;
+    if (Math.abs((from%8)-(sq%8)) !== 1) continue;
+    if (board[from] === byColor + 'P') return true;
+  }
+  for (const d of KNIGHT_D){
+    const t = sq + d;
+    if (!inside(t)) continue;
+    const fd = sq%8, td = t%8;
+    const rd = Math.abs(Math.floor(sq/8)-Math.floor(t/8));
+    if (Math.abs(fd-td) + rd !== 3) continue;
+    if (board[t] === byColor + 'N') return true;
+  }
+  for (const d of KING_D){
+    const t = sq + d;
+    if (!inside(t)) continue;
+    if (Math.abs((sq%8)-(t%8)) > 1) continue;
+    if (board[t] === byColor + 'K') return true;
+  }
+  const slide = (dirs, pieces) => {
+    for (const d of dirs){
+      let cur = sq;
+      while (true){
+        const next = cur + d;
+        if (!inside(next)) break;
+        const fc = cur%8, nc = next%8;
+        if (Math.abs(nc-fc) > 1) break;
+        cur = next;
+        const p = board[cur];
+        if (p){
+          if (color(p) === byColor && pieces.includes(type(p))) return true;
+          break;
+        }
+      }
+    }
+    return false;
+  };
+  if (slide(BISHOP_D, ['B','Q'])) return true;
+  if (slide(ROOK_D, ['R','Q'])) return true;
+  return false;
+}
+
+function applyMove(state, move){
+  const board = state.board.slice();
+  const from = move.from, to = move.to, promo = move.promo;
+  const piece = board[from];
+  const c = color(piece);
+  const captured = board[to];
+
+  if (promo && promo !== 'EP' && promo !== 'K') board[to] = c + promo;
+  else board[to] = piece;
+  board[from] = null;
+
+  let newEp = -1;
+  if (type(piece) === 'P' && Math.abs(from - to) === 16) newEp = (from + to) / 2;
+  if (promo === 'EP'){
+    const capSq = to + (c === 'w' ? 8 : -8);
+    board[capSq] = null;
+  }
+  if (type(piece) === 'K' && Math.abs(from - to) === 2){
+    if (to === 62){ board[61] = board[63]; board[63] = null; }
+    if (to === 58){ board[59] = board[56]; board[56] = null; }
+    if (to === 6){ board[5] = board[7]; board[7] = null; }
+    if (to === 2){ board[3] = board[0]; board[0] = null; }
+  }
+
+  let castling = state.castling;
+  if (type(piece) === 'K') castling = castling.replace(c==='w'?/[KQ]/g:/[kq]/g, '');
+  if (type(piece) === 'R'){
+    if (from === 63) castling = castling.replace('K','');
+    if (from === 56) castling = castling.replace('Q','');
+    if (from === 7)  castling = castling.replace('k','');
+    if (from === 0)  castling = castling.replace('q','');
+  }
+  if (to === 63) castling = castling.replace('K','');
+  if (to === 56) castling = castling.replace('Q','');
+  if (to === 7)  castling = castling.replace('k','');
+  if (to === 0)  castling = castling.replace('q','');
+
+  return {
+    board, turn: c === 'w' ? 'b' : 'w', castling, ep: newEp,
+    halfmove: (type(piece)==='P'||captured) ? 0 : state.halfmove+1,
+    fullmove: c==='b' ? state.fullmove+1 : state.fullmove
+  };
+}
+
+function inCheck(state, c){
+  const k = findKing(state.board, c);
+  if (k < 0) return false;
+  return isAttacked(state.board, k, c==='w'?'b':'w');
+}
+
+function legalMoves(state){
+  const moves = generateMoves(state, state.turn, false);
+  const res = [];
+  for (const m of moves){
+    const ns = applyMove(state, m);
+    if (!inCheck(ns, state.turn)) res.push(m);
+  }
+  return res;
+}
+
+/* ============================================================
+   ZOBRIST
+   ============================================================ */
+const ZOBRIST = (() => {
+  let seed = 0x9E3779B9;
+  function rnd(){
+    seed ^= seed << 13; seed >>>= 0;
+    seed ^= seed >>> 17;
+    seed ^= seed << 5; seed >>>= 0;
+    return seed >>> 0;
+  }
+  const pieceKeys = {};
+  const pieces = ['wP','wN','wB','wR','wQ','wK','bP','bN','bB','bR','bQ','bK'];
+  for (const p of pieces){
+    pieceKeys[p] = new Array(64);
+    for (let i=0;i<64;i++) pieceKeys[p][i] = rnd();
+  }
+  const castlingKeys = { K:rnd(), Q:rnd(), k:rnd(), q:rnd() };
+  const epKeys = new Array(8);
+  for (let f=0;f<8;f++) epKeys[f] = rnd();
+  const turnKey = rnd();
+  return { pieceKeys, castlingKeys, epKeys, turnKey };
+})();
+
+function computeHash(state){
+  let h = 0;
+  const b = state.board;
+  for (let i=0;i<64;i++) if (b[i]) h ^= ZOBRIST.pieceKeys[b[i]][i];
+  if (state.castling.includes('K')) h ^= ZOBRIST.castlingKeys.K;
+  if (state.castling.includes('Q')) h ^= ZOBRIST.castlingKeys.Q;
+  if (state.castling.includes('k')) h ^= ZOBRIST.castlingKeys.k;
+  if (state.castling.includes('q')) h ^= ZOBRIST.castlingKeys.q;
+  if (state.ep >= 0) h ^= ZOBRIST.epKeys[state.ep % 8];
+  if (state.turn === 'b') h ^= ZOBRIST.turnKey;
+  return h >>> 0;
+}
+
+/* ============================================================
+   TT
+   ============================================================ */
+const TT_EXACT = 0, TT_LOWER = 1, TT_UPPER = 2;
+const TT_BUCKET = 4;
+const TT_SIZE = 1 << 17;
+const TT = {
+  keys: new Array(TT_SIZE * TT_BUCKET).fill(0),
+  scores: new Array(TT_SIZE * TT_BUCKET).fill(0),
+  depths: new Uint8Array(TT_SIZE * TT_BUCKET),
+  flags: new Uint8Array(TT_SIZE * TT_BUCKET),
+  moves: new Array(TT_SIZE * TT_BUCKET).fill(0)
+};
+
+function ttProbe(hash){
+  const base = (hash % TT_SIZE) * TT_BUCKET;
+  for (let i = 0; i < TT_BUCKET; i++){
+    if (TT.keys[base+i] === hash){
+      return { score: TT.scores[base+i], depth: TT.depths[base+i], flag: TT.flags[base+i], move: TT.moves[base+i] };
+    }
+  }
+  return null;
+}
+
+function ttStore(hash, score, depth, flag, move){
+  const base = (hash % TT_SIZE) * TT_BUCKET;
+  let bestIdx = base, bestScore = Infinity, foundSame = -1;
+  for (let i = 0; i < TT_BUCKET; i++){
+    if (TT.keys[base+i] === hash){ foundSame = i; break; }
+    const relScore = TT.depths[base+i] - (move ? 0 : 100);
+    if (relScore < bestScore){ bestScore = relScore; bestIdx = base+i; }
+  }
+  const idx = foundSame >= 0 ? base+foundSame : bestIdx;
+  if (foundSame >= 0 && TT.depths[idx] > depth + 3) return;
+  TT.keys[idx] = hash;
+  TT.scores[idx] = score;
+  TT.depths[idx] = Math.min(depth, 255);
+  TT.flags[idx] = flag;
+  TT.moves[idx] = move;
+}
+
+function encodeMove(m){
+  if (!m) return 0;
+  let code = (m.from << 6) | m.to;
+  if (m.promo === 'Q') code |= (1 << 12);
+  else if (m.promo === 'R') code |= (2 << 12);
+  else if (m.promo === 'B') code |= (3 << 12);
+  else if (m.promo === 'N') code |= (4 << 12);
+  else if (m.promo === 'EP') code |= (5 << 12);
+  else if (m.promo === 'K') code |= (6 << 12);
+  return code;
+}
+
+function decodeMove(code){
+  if (!code) return null;
+  const from = (code >> 6) & 0x3F;
+  const to = code & 0x3F;
+  const p = (code >> 12) & 0x7;
+  let promo = null;
+  if (p === 1) promo = 'Q';
+  else if (p === 2) promo = 'R';
+  else if (p === 3) promo = 'B';
+  else if (p === 4) promo = 'N';
+  else if (p === 5) promo = 'EP';
+  else if (p === 6) promo = 'K';
+  return {from, to, promo};
+}
+
+/* ============================================================
+   ОЦЕНКА
+   ============================================================ */
+const VAL = { P:100, N:320, B:330, R:500, Q:900, K:20000 };
+const PHASE_VAL = { P:0, N:1, B:1, R:2, Q:4, K:0 };
+const TOTAL_PHASE = 24;
+
+const PAWN_PST_MID = [0,0,0,0,0,0,0,0,80,80,80,80,80,80,80,80,40,40,40,40,40,40,40,40,20,20,25,35,35,25,20,20,5,8,12,25,25,12,8,5,5,-5,-10,0,0,-10,-5,5,5,10,10,-20,-20,10,10,5,0,0,0,0,0,0,0,0];
+const PAWN_PST_END = [0,0,0,0,0,0,0,0,130,130,130,130,130,130,130,130,80,80,80,80,80,80,80,80,45,45,45,45,45,45,45,45,25,25,25,25,25,25,25,25,10,10,10,10,10,10,10,10,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+const KNIGHT_PST = [-50,-40,-30,-30,-30,-30,-40,-50,-40,-20,0,0,0,0,-20,-40,-30,0,10,15,15,10,0,-30,-30,5,15,20,20,15,5,-30,-30,0,15,20,20,15,0,-30,-30,5,10,15,15,10,5,-30,-40,-20,0,5,5,0,-20,-40,-50,-40,-30,-30,-30,-30,-40,-50];
+const BISHOP_PST = [-20,-10,-10,-10,-10,-10,-10,-20,-10,0,0,0,0,0,0,-10,-10,0,5,10,10,5,0,-10,-10,5,5,10,10,5,5,-10,-10,0,10,10,10,10,0,-10,-10,10,10,10,10,10,10,-10,-10,5,0,0,0,0,5,-10,-20,-10,-10,-10,-10,-10,-10,-20];
+const ROOK_PST = [0,0,0,0,0,0,0,0,10,15,15,15,15,15,15,10,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,0,0,0,5,5,0,0,0];
+const QUEEN_PST = [-20,-10,-10,-5,-5,-10,-10,-20,-10,0,0,0,0,0,0,-10,-10,0,5,5,5,5,0,-10,-5,0,5,5,5,5,0,-5,0,0,5,5,5,5,0,-5,-10,5,5,5,5,5,0,-10,-10,0,5,0,0,0,0,-10,-20,-10,-10,-5,-5,-10,-10,-20];
+const KING_PST_MID = [-30,-40,-40,-50,-50,-40,-40,-30,-30,-40,-40,-50,-50,-40,-40,-30,-30,-40,-40,-50,-50,-40,-40,-30,-30,-40,-40,-50,-50,-40,-40,-30,-20,-30,-30,-40,-40,-30,-30,-20,-10,-20,-20,-20,-20,-20,-20,-10,20,20,0,0,0,0,20,20,20,30,10,0,0,10,30,20];
+const KING_PST_END = [-50,-40,-30,-20,-20,-30,-40,-50,-30,-20,-10,0,0,-10,-20,-30,-30,-10,20,30,30,20,-10,-30,-30,-10,30,40,40,30,-10,-30,-30,-10,30,40,40,30,-10,-30,-30,-10,20,30,30,20,-10,-30,-30,-30,0,0,0,0,-30,-30,-50,-30,-30,-30,-30,-30,-30,-50];
+const PASSED_PAWN_BONUS = [0, 5, 15, 35, 70, 130, 220, 0];
+
+function materialEval(state){
+  let s = 0;
+  const b = state.board;
+  for (let i = 0; i < 64; i++){
+    const p = b[i];
+    if (!p) continue;
+    s += (p[0] === 'w' ? 1 : -1) * VAL[p[1]];
+  }
+  return s;
+}
+
+function evaluate(state){
+  const b = state.board;
+  let mgScore = 0, egScore = 0, phase = 0;
+  let whiteBishops = 0, blackBishops = 0;
+  let whiteKingSq = -1, blackKingSq = -1;
+  const whitePawnFiles = [0,0,0,0,0,0,0,0];
+  const blackPawnFiles = [0,0,0,0,0,0,0,0];
+  const whitePawns = [], blackPawns = [];
+  const whiteRooks = [], blackRooks = [];
+
+  for (let i=0;i<64;i++){
+    const p = b[i];
+    if (!p) continue;
+    const c = color(p), t = type(p);
+    phase += PHASE_VAL[t];
+    if (c === 'w'){
+      if (t === 'B') whiteBishops++;
+      if (t === 'P'){ whitePawnFiles[i%8]++; whitePawns.push(i); }
+      if (t === 'R') whiteRooks.push(i);
+      if (t === 'K') whiteKingSq = i;
+    } else {
+      if (t === 'B') blackBishops++;
+      if (t === 'P'){ blackPawnFiles[i%8]++; blackPawns.push(i); }
+      if (t === 'R') blackRooks.push(i);
+      if (t === 'K') blackKingSq = i;
+    }
+  }
+  const isEndgame = phase <= 6;
+
+  for (let i=0;i<64;i++){
+    const p = b[i];
+    if (!p) continue;
+    const c = color(p), t = type(p);
+    const v = VAL[t];
+    const idx = c === 'w' ? i : (63 - i);
+    const sign = c === 'w' ? 1 : -1;
+    mgScore += sign * v; egScore += sign * v;
+    if (t === 'K'){ mgScore += sign * KING_PST_MID[idx]; egScore += sign * KING_PST_END[idx]; }
+    else if (t === 'P'){ mgScore += sign * PAWN_PST_MID[idx]; egScore += sign * PAWN_PST_END[idx]; }
+    else {
+      let table = null;
+      if (t === 'N') table = KNIGHT_PST;
+      else if (t === 'B') table = BISHOP_PST;
+      else if (t === 'R') table = ROOK_PST;
+      else if (t === 'Q') table = QUEEN_PST;
+      if (table){ mgScore += sign * table[idx]; egScore += sign * table[idx]; }
+    }
+  }
+
+  if (whiteBishops >= 2){ mgScore += 45; egScore += 60; }
+  if (blackBishops >= 2){ mgScore -= 45; egScore -= 60; }
+
+  for (let f=0;f<8;f++){
+    if (whitePawnFiles[f] > 1) mgScore -= 14 * (whitePawnFiles[f]-1);
+    if (blackPawnFiles[f] > 1) mgScore += 14 * (blackPawnFiles[f]-1);
+    if (whitePawnFiles[f] === 0) continue;
+    const wl = f > 0 ? whitePawnFiles[f-1] : 0;
+    const wr = f < 7 ? whitePawnFiles[f+1] : 0;
+    if (wl === 0 && wr === 0) mgScore -= 18;
+  }
+  for (let f=0;f<8;f++){
+    if (blackPawnFiles[f] === 0) continue;
+    const bl = f > 0 ? blackPawnFiles[f-1] : 0;
+    const br = f < 7 ? blackPawnFiles[f+1] : 0;
+    if (bl === 0 && br === 0) mgScore += 18;
+  }
+  for (const p of whitePawns){
+    const f = p%8;
+    let blocked = false;
+    for (let ff = Math.max(0,f-1); ff <= Math.min(7,f+1); ff++){
+      for (let r = 0; r < 8; r++){
+        const sq = r*8 + ff;
+        if (b[sq] === 'bP'){
+          const dr = Math.floor(sq/8) - Math.floor(p/8);
+          if (dr < 0){ blocked = true; break; }
+        }
+      }
+      if (blocked) break;
+    }
+    if (!blocked){
+      const rank = 6 - Math.floor(p/8);
+      egScore += PASSED_PAWN_BONUS[rank];
+      mgScore += PASSED_PAWN_BONUS[rank] / 3;
+    }
+  }
+  for (const p of blackPawns){
+    const f = p%8;
+    let blocked = false;
+    for (let ff = Math.max(0,f-1); ff <= Math.min(7,f+1); ff++){
+      for (let r = 0; r < 8; r++){
+        const sq = r*8 + ff;
+        if (b[sq] === 'wP'){
+          const dr = Math.floor(sq/8) - Math.floor(p/8);
+          if (dr > 0){ blocked = true; break; }
+        }
+      }
+      if (blocked) break;
+    }
+    if (!blocked){
+      const rank = Math.floor(p/8) - 1;
+      egScore -= PASSED_PAWN_BONUS[rank];
+      mgScore -= PASSED_PAWN_BONUS[rank] / 3;
+    }
+  }
+
+  for (const r of whiteRooks){
+    const f = r%8;
+    if (whitePawnFiles[f] === 0){
+      if (blackPawnFiles[f] === 0){ mgScore += 30; egScore += 20; }
+      else { mgScore += 15; egScore += 10; }
+    }
+    const rank = Math.floor(r/8);
+    if (rank === 1){ mgScore += 25; egScore += 35; }
+  }
+  for (const r of blackRooks){
+    const f = r%8;
+    if (blackPawnFiles[f] === 0){
+      if (whitePawnFiles[f] === 0){ mgScore -= 30; egScore -= 20; }
+      else { mgScore -= 15; egScore -= 10; }
+    }
+    const rank = Math.floor(r/8);
+    if (rank === 6){ mgScore -= 25; egScore -= 35; }
+  }
+
+  if (!isEndgame){
+    mgScore += kingSafety(state, 'w', whiteKingSq);
+    mgScore -= kingSafety(state, 'b', blackKingSq);
+  } else {
+    if (whiteKingSq >= 0) egScore += kingCentralization(whiteKingSq) * 10;
+    if (blackKingSq >= 0) egScore -= kingCentralization(blackKingSq) * 10;
+  }
+
+  const mgPhase = Math.min(phase, TOTAL_PHASE);
+  const egPhase = TOTAL_PHASE - mgPhase;
+  let score = Math.round((mgScore * mgPhase + egScore * egPhase) / TOTAL_PHASE);
+  score += state.turn === 'w' ? 10 : -10;
+  return score;
+}
+
+function kingSafety(state, c, k){
+  if (k < 0) return 0;
+  let safety = 0;
+  const board = state.board;
+  const dir = c === 'w' ? -1 : 1;
+  const f = k%8;
+  const shieldRank = Math.floor(k/8) + dir;
+  if (shieldRank >= 0 && shieldRank < 8){
+    for (let df = -1; df <= 1; df++){
+      const ff = f + df;
+      if (ff < 0 || ff > 7) continue;
+      const sq = shieldRank*8 + ff;
+      if (board[sq] === c + 'P') safety += 18;
+      else if (df === 0) safety -= 10;
+    }
+  }
+  for (let df = -1; df <= 1; df++){
+    const ff = f + df;
+    if (ff < 0 || ff > 7) continue;
+    let hasPawn = false;
+    for (let r = 0; r < 8; r++){
+      const sq = r*8 + ff;
+      if (board[sq] === c + 'P'){
+        const dr = Math.floor(sq/8) - Math.floor(k/8);
+        if ((c === 'w' && dr < 0) || (c === 'b' && dr > 0)){ hasPawn = true; break; }
+      }
+    }
+    if (!hasPawn) safety -= 15;
+  }
+  if (Math.floor(k/8) === (c === 'w' ? 7 : 0) && k%8 === 4) safety -= 35;
+  return safety;
+}
+
+function kingCentralization(sq){
+  if (sq < 0) return 0;
+  const f = sq%8, r = Math.floor(sq/8);
+  const df = Math.min(f, 7-f), dr = Math.min(r, 7-r);
+  return 3 - (df + dr)/2;
+}
+
+/* ============================================================
+   SEE
+   ============================================================ */
+function see(state, move){
+  const board = state.board.slice();
+  const target = move.to;
+  const victim = board[target];
+  if (!victim) return 0;
+  let side = color(board[move.from]);
+  board[target] = board[move.from];
+  board[move.from] = null;
+  const gain = [VAL[type(victim)]];
+  let d = 0;
+  while (true){
+    side = side === 'w' ? 'b' : 'w';
+    let cheapestVal = Infinity, cheapestSq = -1;
+    for (let i = 0; i < 64; i++){
+      const p = board[i];
+      if (!p || color(p) !== side) continue;
+      if (attacksSquare(board, i, target)){
+        const v = VAL[type(p)];
+        if (v < cheapestVal){ cheapestVal = v; cheapestSq = i; }
+      }
+    }
+    if (cheapestSq < 0) break;
+    d++;
+    board[target] = board[cheapestSq];
+    board[cheapestSq] = null;
+    gain.push(cheapestVal);
+  }
+  while (d > 0){ gain[d-1] = Math.min(gain[d-1], gain[d]); d--; }
+  return (d % 2 === 0 ? 1 : -1) * gain[0];
+}
+
+function attacksSquare(board, from, target){
+  const p = board[from];
+  if (!p) return false;
+  const t = type(p), c = color(p);
+  const df = (target%8) - (from%8);
+  const dr = Math.floor(target/8) - Math.floor(from/8);
+  const adf = Math.abs(df), adr = Math.abs(dr);
+  if (t === 'P'){ const dir = c === 'w' ? -1 : 1; return adf === 1 && dr === dir; }
+  if (t === 'N') return (adf + adr === 3) && adf > 0 && adr > 0;
+  if (t === 'K') return Math.max(adf, adr) === 1;
+  if (t === 'B') return adf === adr && adf > 0;
+  if (t === 'R') return (df === 0) !== (dr === 0);
+  if (t === 'Q') return (adf === adr && adf > 0) || ((df === 0) !== (dr === 0));
+  return false;
+}
+
+/* ============================================================
+   SearchContext
+   ============================================================ */
+const HISTORY_MAX = 1 << 18;
+class SearchContext {
+  constructor(timeLimit){
+    this.killerMoves = [];
+    this.history = new Int32Array(64*64);
+    this.captureHistory = new Int32Array(64*64);
+    this.counterMoves = new Array(64*64).fill(0);
+    this.continuationHistory = new Map();
+    this.nodes = 0;
+    this.startTime = Date.now();
+    this.timeLimit = timeLimit || 5000;
+    this.aborted = false;
+    this.repetition = new Map();
+  }
+  getKiller(ply){
+    if (!this.killerMoves[ply]) this.killerMoves[ply] = [null, null];
+    return this.killerMoves[ply];
+  }
+  addKiller(ply, move){
+    const k = this.getKiller(ply);
+    if (k[0] && k[0].from === move.from && k[0].to === move.to) return;
+    k[1] = k[0];
+    k[0] = { from: move.from, to: move.to, promo: move.promo };
+  }
+  getHistory(move){ return this.history[move.from * 64 + move.to]; }
+  addHistory(move, depth){
+    const idx = move.from * 64 + move.to;
+    this.history[idx] += depth * depth;
+    if (this.history[idx] > HISTORY_MAX) this.history[idx] = HISTORY_MAX;
+  }
+  addCaptureHistory(piece, to, captured, depth){
+    if (!captured || !piece) return;
+    const idx = (VAL[type(captured)] / 10) * 64 + to;
+    this.captureHistory[idx] += depth * depth;
+  }
+  contKey(move, prevMove){
+    if (!prevMove) return null;
+    return ((move.from * 64 + move.to) * 4096 + (prevMove.from * 64 + prevMove.to));
+  }
+  getCont(move, prevMove){
+    const k = this.contKey(move, prevMove);
+    if (k === null) return 0;
+    return this.continuationHistory.get(k) || 0;
+  }
+  addCont(move, prevMove, depth){
+    const k = this.contKey(move, prevMove);
+    if (k === null) return;
+    const cur = this.continuationHistory.get(k) || 0;
+    const nv = Math.min(cur + depth * depth, HISTORY_MAX);
+    this.continuationHistory.set(k, nv);
+  }
+  checkTime(){
+    if ((this.nodes & 1023) === 0){
+      if (Date.now() - this.startTime > this.timeLimit) this.aborted = true;
+    }
+  }
+}
+
+function orderMoves(state, moves, ctx, ply, pvMove, ttMove, prevMove){
+  const scored = [];
+  for (const m of moves){
+    let score = 0;
+    if (ttMove && m.from === ttMove.from && m.to === ttMove.to && m.promo === ttMove.promo) score = 1e9;
+    else if (pvMove && m.from === pvMove.from && m.to === pvMove.to && m.promo === pvMove.promo) score = 5e8;
+    else {
+      const victim = state.board[m.to];
+      if (victim){
+        score = 1e7 + 100*VAL[type(victim)] - VAL[type(state.board[m.from])];
+      }
+      if (m.promo && m.promo !== 'EP' && m.promo !== 'K') score += 9e6 + VAL[m.promo];
+      if (m.promo === 'EP') score += 1e6;
+      if (!victim){
+        const killers = ctx.getKiller(ply);
+        if (killers[0] && killers[0].from === m.from && killers[0].to === m.to) score += 8e5;
+        else if (killers[1] && killers[1].from === m.from && killers[1].to === m.to) score += 7e5;
+        else {
+          score += ctx.getHistory(m);
+          score += ctx.getCont(m, prevMove);
+          if (prevMove){
+            const cm = ctx.counterMoves[prevMove.from * 64 + prevMove.to];
+            if (cm === (m.from * 64 + m.to)) score += 4e5;
+          }
+        }
+      }
+    }
+    scored.push({m, score});
+  }
+  scored.sort((a,b)=>b.score-a.score);
+  return scored.map(x=>x.m);
+}
+
+/* ============================================================
+   MATE
+   ============================================================ */
+const MATE_SCORE = 100000;
+const MATE_THRESHOLD = 99000;
+
+/* ============================================================
+   LITE
+   ============================================================ */
+function searchLite(state, moves){
+  const cfg = LEVELS[0];
+  const maximizing = state.turn === 'w';
+  const scored = moves.map(m => {
+    const ns = applyMove(state, m);
+    let s = materialEval(ns);
+    if (m.promo) s += (maximizing ? 1 : -1) * 800;
+    s += (Math.random() - 0.5) * cfg.randomness;
+    return { m, s };
+  });
+  scored.sort((a, b) => maximizing ? b.s - a.s : a.s - b.s);
+  const roll = Math.random();
+  if (roll < cfg.blunder){
+    return scored[Math.floor(Math.random() * Math.min(scored.length, 8))].m;
+  }
+  if (roll < cfg.blunder + 0.30){
+    return scored[Math.floor(Math.random() * Math.min(scored.length, 3))].m;
+  }
+  return scored[0].m;
+}
+
+/* ============================================================
+   MEDIUM
+   ============================================================ */
+function minimaxReduced(state, depth, alpha, beta, maximizing, ctx, ply, hash, prevMove){
+  ctx.nodes++;
+  ctx.checkTime();
+  if (ctx.aborted) return 0;
+
+  const ttEntry = ttProbe(hash);
+  let ttMove = null;
+  if (ttEntry){
+    ttMove = decodeMove(ttEntry.move);
+    if (ttEntry.depth >= depth && ply > 0){
+      let ttScore = ttEntry.score;
+      if (ttScore > MATE_THRESHOLD) ttScore -= ply;
+      else if (ttScore < -MATE_THRESHOLD) ttScore += ply;
+      if (ttEntry.flag === TT_EXACT) return ttScore;
+      if (ttEntry.flag === TT_LOWER && ttScore >= beta) return ttScore;
+      if (ttEntry.flag === TT_UPPER && ttScore <= alpha) return ttScore;
+    }
+  }
+
+  if (depth <= 0) return evaluate(state);
+
+  const moves = legalMoves(state);
+  if (moves.length === 0){
+    if (inCheck(state, state.turn)){
+      const mateScore = MATE_SCORE - ply;
+      return maximizing ? -mateScore : mateScore;
+    }
+    return 0;
+  }
+  if (state.halfmove >= 100) return 0;
+
+  const ordered = orderMoves(state, moves, ctx, ply, null, ttMove, prevMove);
+  let bestMove = ordered[0];
+  let bestScore = maximizing ? -Infinity : Infinity;
+  const originalAlpha = alpha;
+
+  for (const m of ordered){
+    const ns = applyMove(state, m);
+    if (inCheck(ns, state.turn)) continue;
+    const newHash = computeHash(ns);
+    const score = minimaxReduced(ns, depth - 1, alpha, beta, !maximizing, ctx, ply + 1, newHash, m);
+    if (ctx.aborted) break;
+    if (maximizing){
+      if (score > bestScore){ bestScore = score; bestMove = m; }
+      if (bestScore > alpha) alpha = bestScore;
+      if (beta <= alpha){
+        if (!state.board[m.to] && m.promo !== 'EP'){
+          ctx.addKiller(ply, m);
+          ctx.addHistory(m, depth);
+        }
+        break;
+      }
+    } else {
+      if (score < bestScore){ bestScore = score; bestMove = m; }
+      if (bestScore < beta) beta = bestScore;
+      if (beta <= alpha){
+        if (!state.board[m.to] && m.promo !== 'EP'){
+          ctx.addKiller(ply, m);
+          ctx.addHistory(m, depth);
+        }
+        break;
+      }
+    }
+  }
+
+  if (!ctx.aborted){
+    let flag = TT_EXACT;
+    if (bestScore <= originalAlpha) flag = TT_UPPER;
+    else if (bestScore >= beta) flag = TT_LOWER;
+    let storeScore = bestScore;
+    if (storeScore > MATE_THRESHOLD) storeScore += ply;
+    else if (storeScore < -MATE_THRESHOLD) storeScore -= ply;
+    ttStore(hash, storeScore, depth, flag, encodeMove(bestMove));
+  }
+  return bestScore;
+}
+
+function searchMedium(state, maxDepth, timeLimit, randomness){
+  const ctx = new SearchContext(timeLimit);
+  const maximizing = state.turn === 'w';
+  const rootMoves = legalMoves(state);
+  if (rootMoves.length === 0) return { move: null, stats: null };
+
+  let bestMove = rootMoves[0];
+  let bestScore = maximizing ? -Infinity : Infinity;
+  let lastStats = { depth: 0, score: 0, nodes: 0, time: 0 };
+
+  for (let depth = 1; depth <= maxDepth; depth++){
+    if (ctx.aborted) break;
+    const ordered = orderMoves(state, rootMoves, ctx, 0, bestMove, null, null);
+    let localBest = null;
+    let localScore = maximizing ? -Infinity : Infinity;
+
+    for (const m of ordered){
+      const ns = applyMove(state, m);
+      const newHash = computeHash(ns);
+      let s = minimaxReduced(ns, depth - 1, -Infinity, Infinity, !maximizing, ctx, 1, newHash, m);
+      if (depth === maxDepth) s += (Math.random() - 0.5) * randomness;
+      if (maximizing ? s > localScore : s < localScore){
+        localScore = s;
+        localBest = m;
+      }
+    }
+    if (ctx.aborted) break;
+    if (localBest){
+      bestMove = localBest;
+      bestScore = localScore;
+      lastStats = { depth, score: bestScore, nodes: ctx.nodes, time: Date.now() - ctx.startTime };
+    }
+  }
+  return { move: bestMove, stats: lastStats };
+}
+
+/* ============================================================
+   MAX
+   ============================================================ */
+const DELTA = 200;
+
+function quiescence(state, alpha, beta, maximizing, ctx, ply){
+  ctx.nodes++;
+  ctx.checkTime();
+  if (ctx.aborted) return 0;
+  let standPat = evaluate(state);
+  if (maximizing){
+    if (standPat >= beta) return beta;
+    if (standPat + DELTA < alpha) return alpha;
+    if (standPat > alpha) alpha = standPat;
+  } else {
+    if (standPat <= alpha) return alpha;
+    if (standPat - DELTA > beta) return beta;
+    if (standPat < beta) beta = standPat;
+  }
+  const moves = generateMoves(state, state.turn, true);
+  const ordered = orderMoves(state, moves, ctx, ply, null, null, null);
+  if (maximizing){
+    for (const m of ordered){
+      if (see(state, m) < 0) continue;
+      const ns = applyMove(state, m);
+      if (inCheck(ns, state.turn)) continue;
+      const score = quiescence(ns, alpha, beta, false, ctx, ply+1);
+      if (score >= beta) return beta;
+      if (score > alpha) alpha = score;
+    }
+    return alpha;
+  } else {
+    for (const m of ordered){
+      if (see(state, m) < 0) continue;
+      const ns = applyMove(state, m);
+      if (inCheck(ns, state.turn)) continue;
+      const score = quiescence(ns, alpha, beta, true, ctx, ply+1);
+      if (score <= alpha) return alpha;
+      if (score < beta) beta = score;
+    }
+    return beta;
+  }
+}
+
+function minimaxMax(state, depth, alpha, beta, maximizing, ctx, ply, hash, prevMove, allowNull){
+  if (allowNull === undefined) allowNull = true;
+  ctx.nodes++;
+  ctx.checkTime();
+  if (ctx.aborted) return 0;
+  if (ply > 0){
+    const cnt = ctx.repetition.get(hash) || 0;
+    if (cnt >= 2) return 0;
+  }
+  const ttEntry = ttProbe(hash);
+  let ttMove = null;
+  if (ttEntry){
+    ttMove = decodeMove(ttEntry.move);
+    if (ttEntry.depth >= depth && ply > 0 && Math.abs(beta) < MATE_THRESHOLD){
+      let ttScore = ttEntry.score;
+      if (ttScore > MATE_THRESHOLD) ttScore -= ply;
+      else if (ttScore < -MATE_THRESHOLD) ttScore += ply;
+      if (ttEntry.flag === TT_EXACT) return ttScore;
+      if (ttEntry.flag === TT_LOWER && ttScore >= beta) return ttScore;
+      if (ttEntry.flag === TT_UPPER && ttScore <= alpha) return ttScore;
+    }
+  }
+  const inChk = inCheck(state, state.turn);
+  if (inChk) depth++;
+  if (depth <= 0) return quiescence(state, alpha, beta, maximizing, ctx, ply);
+
+  if (!ttMove && depth >= 5 && !inChk){
+    minimaxMax(state, depth - 2, alpha, beta, maximizing, ctx, ply, hash, prevMove, false);
+    const newEntry = ttProbe(hash);
+    if (newEntry) ttMove = decodeMove(newEntry.move);
+  }
+
+  const moves = legalMoves(state);
+  if (moves.length === 0){
+    if (inChk){
+      const mateScore = MATE_SCORE - ply;
+      return maximizing ? -mateScore : mateScore;
+    }
+    return 0;
+  }
+  if (state.halfmove >= 100) return 0;
+  const staticEval = evaluate(state);
+
+  if (!inChk && depth <= 2 && Math.abs(beta) < MATE_THRESHOLD){
+    const razorMargin = 300 + 200 * depth;
+    if (maximizing && staticEval + razorMargin <= alpha){
+      const q = quiescence(state, alpha, beta, maximizing, ctx, ply);
+      if (q <= alpha) return q;
+    }
+    if (!maximizing && staticEval - razorMargin >= beta){
+      const q = quiescence(state, alpha, beta, maximizing, ctx, ply);
+      if (q >= beta) return q;
+    }
+  }
+  if (!inChk && depth <= 4 && Math.abs(beta) < MATE_THRESHOLD){
+    const margin = 100 + 80 * depth;
+    if (maximizing && staticEval + margin <= alpha) return alpha;
+    if (!maximizing && staticEval - margin >= beta) return beta;
+  }
+  if (allowNull && !inChk && depth >= 3 && !isEndgameState(state) && Math.abs(beta) < MATE_THRESHOLD
+      && staticEval >= beta - 100){
+    const R = 2 + Math.floor(depth / 4);
+    const nullState = {
+      board: state.board.slice(),
+      turn: state.turn === 'w' ? 'b' : 'w',
+      castling: state.castling, ep: -1,
+      halfmove: state.halfmove + 1, fullmove: state.fullmove
+    };
+    const nullHash = computeHash(nullState);
+    ctx.repetition.set(hash, (ctx.repetition.get(hash) || 0) + 1);
+    const nullScore = minimaxMax(nullState, depth - 1 - R, alpha, beta, !maximizing, ctx, ply+1, nullHash, null, false);
+    ctx.repetition.set(hash, (ctx.repetition.get(hash) || 0) - 1);
+    if (ctx.aborted) return 0;
+    if (maximizing && nullScore >= beta) return beta;
+    if (!maximizing && nullScore <= alpha) return alpha;
+  }
+
+  const ordered = orderMoves(state, moves, ctx, ply, null, ttMove, prevMove);
+  let bestMove = ordered[0];
+  let bestScore = maximizing ? -Infinity : Infinity;
+  const originalAlpha = alpha;
+  ctx.repetition.set(hash, (ctx.repetition.get(hash) || 0) + 1);
+  let moveCount = 0;
+
+  for (const m of ordered){
+    if (!inChk && depth <= 4 && moveCount > 4 + depth * 3 && !state.board[m.to] && m.promo !== 'Q') continue;
+    if (depth <= 4 && state.board[m.to]){
+      const seeVal = see(state, m);
+      if (seeVal < -100 * depth) continue;
+    }
+    const ns = applyMove(state, m);
+    if (inCheck(ns, state.turn)) continue;
+    const newHash = computeHash(ns);
+    const isCapture = !!state.board[m.to] || m.promo === 'EP';
+    const givesCheck = inCheck(ns, ns.turn);
+
+    let extension = 0;
+    if (ttMove && m.from === ttMove.from && m.to === ttMove.to && m.promo === ttMove.promo
+        && depth >= 8 && ply > 0 && Math.abs(beta) < MATE_THRESHOLD && !isCapture){
+      const seBeta = ttEntry.score - 40;
+      const seScore = minimaxMax(ns, Math.floor((depth - 1) / 2), seBeta - 1, seBeta, !maximizing, ctx, ply + 1, newHash, m, false);
+      if (seScore < seBeta) extension = 1;
+    }
+
+    let reduction = 0;
+    if (depth >= 3 && moveCount >= 3 && !isCapture && !givesCheck && !inChk){
+      const hist = ctx.getHistory(m);
+      if (hist > 5000) reduction = 0;
+      else if (hist > 1000) reduction = 1;
+      else if (moveCount >= 6) reduction = 2;
+      else reduction = 1;
+      if (moveCount >= 12) reduction++;
+    }
+
+    let score;
+    const childDepth = depth - 1 + extension;
+    if (moveCount === 0){
+      score = minimaxMax(ns, childDepth, alpha, beta, !maximizing, ctx, ply+1, newHash, m);
+    } else {
+      score = minimaxMax(ns, childDepth - reduction, alpha, alpha+1, !maximizing, ctx, ply+1, newHash, m);
+      if (score > alpha && score < beta){
+        score = minimaxMax(ns, childDepth, alpha, beta, !maximizing, ctx, ply+1, newHash, m);
+      } else if (reduction > 0 && score > alpha){
+        score = minimaxMax(ns, childDepth, alpha, beta, !maximizing, ctx, ply+1, newHash, m);
+      }
+    }
+    if (ctx.aborted) break;
+    moveCount++;
+
+    if (maximizing){
+      if (score > bestScore){ bestScore = score; bestMove = m; }
+      if (bestScore > alpha) alpha = bestScore;
+      if (beta <= alpha){
+        if (!state.board[m.to] && m.promo !== 'EP'){
+          ctx.addKiller(ply, m);
+          ctx.addHistory(m, depth);
+          ctx.addCont(m, prevMove, depth);
+          if (prevMove) ctx.counterMoves[prevMove.from * 64 + prevMove.to] = m.from * 64 + m.to;
+        } else {
+          ctx.addCaptureHistory(state.board[m.from], m.to, state.board[m.to], depth);
+        }
+        break;
+      }
+    } else {
+      if (score < bestScore){ bestScore = score; bestMove = m; }
+      if (bestScore < beta) beta = bestScore;
+      if (beta <= alpha){
+        if (!state.board[m.to] && m.promo !== 'EP'){
+          ctx.addKiller(ply, m);
+          ctx.addHistory(m, depth);
+          ctx.addCont(m, prevMove, depth);
+          if (prevMove) ctx.counterMoves[prevMove.from * 64 + prevMove.to] = m.from * 64 + m.to;
+        } else {
+          ctx.addCaptureHistory(state.board[m.from], m.to, state.board[m.to], depth);
+        }
+        break;
+      }
+    }
+  }
+  ctx.repetition.set(hash, (ctx.repetition.get(hash) || 0) - 1);
+
+  if (!ctx.aborted){
+    let flag = TT_EXACT;
+    if (bestScore <= originalAlpha) flag = TT_UPPER;
+    else if (bestScore >= beta) flag = TT_LOWER;
+    let storeScore = bestScore;
+    if (storeScore > MATE_THRESHOLD) storeScore += ply;
+    else if (storeScore < -MATE_THRESHOLD) storeScore -= ply;
+    ttStore(hash, storeScore, depth, flag, encodeMove(bestMove));
+  }
+  return bestScore;
+}
+
+function isEndgameState(state){
+  let mat = 0;
+  const b = state.board;
+  for (let i=0;i<64;i++){
+    const p = b[i];
+    if (!p) continue;
+    const t = type(p);
+    if (t !== 'K' && t !== 'P') mat += VAL[t];
+  }
+  return mat < 1400;
+}
+
+function searchMax(state, maxDepth, timeLimitMs, onProgress){
+  const ctx = new SearchContext(timeLimitMs);
+  const maximizing = state.turn === 'w';
+  const rootMoves = legalMoves(state);
+  if (rootMoves.length === 0) return { move: null, stats: null };
+  if (rootMoves.length === 1) return { move: rootMoves[0], stats: { depth: 1, score: 0, nodes: 0, time: 0 } };
+
+  for (const m of rootMoves){
+    const ns = applyMove(state, m);
+    const opp = legalMoves(ns);
+    if (opp.length === 0 && inCheck(ns, ns.turn)) return { move: m, stats: { depth: 1, score: MATE_SCORE, nodes: 0, time: 0 } };
+  }
+
+  const startHash = computeHash(state);
+  let bestMove = rootMoves[0];
+  let bestScore = maximizing ? -Infinity : Infinity;
+  let prevScore = 0;
+  let aspWindow = 40;
+  let stableCount = 0;
+  let lastStats = { depth: 1, score: 0, nodes: 0, time: 0 };
+
+  for (let depth = 1; depth <= maxDepth; depth++){
+    if (ctx.aborted) break;
+    const elapsed = Date.now() - ctx.startTime;
+    if (elapsed > timeLimitMs * 0.55 && depth > 4) break;
+
+    let alpha, beta;
+    if (depth <= 2){ alpha = -Infinity; beta = Infinity; }
+    else { alpha = prevScore - aspWindow; beta = prevScore + aspWindow; }
+
+    let localBest = null;
+    let localScore = maximizing ? -Infinity : Infinity;
+    let fail = false;
+
+    for (let attempt = 0; attempt < 8; attempt++){
+      localBest = null;
+      localScore = maximizing ? -Infinity : Infinity;
+      fail = false;
+      const ttRoot = ttProbe(startHash);
+      const ttMoveRoot = ttRoot ? decodeMove(ttRoot.move) : null;
+      const ordered = orderMoves(state, rootMoves, ctx, 0, bestMove, ttMoveRoot, null);
+
+      for (const m of ordered){
+        const ns = applyMove(state, m);
+        const newHash = computeHash(ns);
+        let score;
+        if (m === ordered[0]){
+          score = minimaxMax(ns, depth-1, alpha, beta, !maximizing, ctx, 1, newHash, m);
+        } else {
+          score = minimaxMax(ns, depth-1, alpha, alpha+1, !maximizing, ctx, 1, newHash, m);
+          if (score > alpha && score < beta){
+            score = minimaxMax(ns, depth-1, alpha, beta, !maximizing, ctx, 1, newHash, m);
+          }
+        }
+        if (ctx.aborted) break;
+        if (maximizing){ if (score > localScore){ localScore = score; localBest = m; } }
+        else { if (score < localScore){ localScore = score; localBest = m; } }
+      }
+      if (ctx.aborted) break;
+      if (maximizing){
+        if (localScore <= alpha){ alpha = localScore - aspWindow; aspWindow *= 2; fail = true; }
+        else if (localScore >= beta){ beta = localScore + aspWindow; aspWindow *= 2; fail = true; }
+      } else {
+        if (localScore >= beta){ beta = localScore + aspWindow; aspWindow *= 2; fail = true; }
+        else if (localScore <= alpha){ alpha = localScore - aspWindow; aspWindow *= 2; fail = true; }
+      }
+      if (!fail) break;
+    }
+    if (ctx.aborted && depth > 1) break;
+    if (localBest){
+      bestMove = localBest;
+      bestScore = localScore;
+      if (Math.abs(localScore - prevScore) <= 15) stableCount++; else stableCount = 0;
+      prevScore = localScore;
+      aspWindow = 40;
+      lastStats = { depth, score: bestScore, nodes: ctx.nodes, time: Date.now() - ctx.startTime };
+      if (onProgress) onProgress(depth, bestScore, ctx.nodes, Date.now() - ctx.startTime);
+    }
+    if (Math.abs(bestScore) > MATE_THRESHOLD) break;
+    if (stableCount >= 4 && depth >= 10 && elapsed > timeLimitMs * 0.3) break;
+  }
+  return { move: bestMove, stats: lastStats };
+}
+
+/* ============================================================
+   УРОВНИ
+   ============================================================ */
+const LEVELS = {
+  0: { name: 'Nova Chess Lite-Player', engine: 'lite', randomness: 400, blunder: 0.45 },
+  1: { name: 'Nova Chess Medium-Player', engine: 'medium', depth: 3, randomness: 30, timeLimit: 1500 },
+  2: { name: 'Nova Chess Max-Player', engine: 'max', depth: 64, timeLimit: 10000 }
+};
+
+function findMateIn1(state, moves){
+  for (const m of moves){
+    const ns = applyMove(state, m);
+    const opp = legalMoves(ns);
+    if (opp.length === 0 && inCheck(ns, ns.turn)) return m;
+  }
+  return null;
+}
+
+function chooseAIMove(state, level){
+  const cfg = LEVELS[level];
+  const moves = legalMoves(state);
+  if (moves.length === 0) return null;
+  if (cfg.engine === 'lite') return searchLite(state, moves);
+  const mate = findMateIn1(state, moves);
+  if (mate) return mate;
+  if (cfg.engine === 'medium') return searchMedium(state, cfg.depth, cfg.timeLimit, cfg.randomness).move;
+  return searchMax(state, cfg.depth, cfg.timeLimit, (depth, score, nodes, time) => {
+    if (statusEl && thinking){
+      const evalStr = (score/100).toFixed(2);
+      const nps = nodes / Math.max(0.001, time/1000);
+      statusEl.innerHTML = `${cfg.name} думает...<span class="depth">глубина ${depth} · оценка ${score >= 0 ? '+' : ''}${evalStr} · ${nodes.toLocaleString()} узлов · ${(nps/1000).toFixed(0)}k nps · ${(time/1000).toFixed(1)}с</span>`;
+    }
+  }).move;
+}
+
+/* ============================================================
+   UI
+   ============================================================ */
+let gameState;
+let selected = -1;
+let currentLevel = 0;
+let legalCache = [];
+let thinking = false;
+let lastMove = null;
+let gameOver = false;
+let history = [];
+
+const boardEl = document.getElementById('board');
+const statusEl = document.getElementById('status');
+const turnDotEl = document.getElementById('turnDot');
+
+function buildCoords(){
+  const files = ['a','b','c','d','e','f','g','h'];
+  document.getElementById('filesTop').innerHTML = files.map(f => `<div>${f}</div>`).join('');
+  document.getElementById('filesBottom').innerHTML = files.map(f => `<div>${f}</div>`).join('');
+  const ranks = ['8','7','6','5','4','3','2','1'];
+  document.getElementById('ranksLeft').innerHTML = ranks.map(r => `<div>${r}</div>`).join('');
+}
+
+function newGame(){
+  gameState = parseFEN(START_FEN);
+  selected = -1; thinking = false; gameOver = false; lastMove = null; history = [];
+  legalCache = legalMoves(gameState);
+  render();
+  updateStatus();
+}
+
+function updateStatus(){
+  if (gameOver) return;
+  if (thinking){
+    statusEl.textContent = `${LEVELS[currentLevel].name} думает...`;
+    statusEl.className = 'status thinking';
+    turnDotEl.classList.add('thinking');
+    turnDotEl.classList.toggle('black', gameState.turn === 'b');
+    return;
+  }
+  turnDotEl.classList.remove('thinking');
+  const side = gameState.turn === 'w' ? 'белые' : 'чёрные';
+  const check = inCheck(gameState, gameState.turn) ? ' — ШАХ!' : '';
+  statusEl.textContent = `Ход ${side}${check}`;
+  statusEl.className = 'status';
+  turnDotEl.classList.toggle('black', gameState.turn === 'b');
+}
+
+function render(){
+  const frag = document.createDocumentFragment();
+  const checkSq = inCheck(gameState, gameState.turn) ? findKing(gameState.board, gameState.turn) : -1;
+  const hintMoves = selected >= 0 ? legalCache.filter(m => m.from === selected) : [];
+  for (let i=0;i<64;i++){
+    const sq = document.createElement('div');
+    const isLight = (Math.floor(i/8) + i%8) % 2 === 0;
+    sq.className = 'sq ' + (isLight ? 'light' : 'dark');
+    sq.dataset.idx = i;
+    if (i === selected) sq.classList.add('sel');
+    if (lastMove && (i === lastMove.from || i === lastMove.to)) sq.classList.add('lastmove');
+    if (i === checkSq) sq.classList.add('check');
+    const target = hintMoves.find(m => m.to === i);
+    if (target){
+      if (gameState.board[i] || target.promo === 'EP') sq.classList.add('capture');
+      else sq.classList.add('hint');
+    }
+    const p = gameState.board[i];
+    if (p){
+      sq.innerHTML = pieceSVG(p);
+      sq.classList.add(color(p) === 'w' ? 'piece-white' : 'piece-black');
+    }
+    frag.appendChild(sq);
+  }
+  boardEl.innerHTML = '';
+  boardEl.appendChild(frag);
+}
+
+boardEl.addEventListener('click', e => {
+  const sq = e.target.closest('.sq');
+  if (!sq) return;
+  onSquareClick(parseInt(sq.dataset.idx));
+});
+
+function onSquareClick(i){
+  if (thinking || gameOver) return;
+  if (gameState.turn !== 'w') return;
+  const p = gameState.board[i];
+  if (selected >= 0){
+    const move = legalCache.find(m => m.from === selected && m.to === i);
+    if (move){ doPlayerMove(move); return; }
+  }
+  if (p && color(p) === 'w'){ selected = i; render(); }
+  else { selected = -1; render(); }
+}
+
+function doPlayerMove(move){
+  history.push({ state: cloneState(gameState), lastMove });
+  gameState = applyMove(gameState, move);
+  lastMove = move; selected = -1;
+  legalCache = legalMoves(gameState);
+  render();
+  checkGameEnd();
+  if (!gameOver) setTimeout(aiTurn, 120);
+}
+
+function cloneState(s){
+  return { board: s.board.slice(), turn: s.turn, castling: s.castling, ep: s.ep, halfmove: s.halfmove, fullmove: s.fullmove };
+}
+
+function aiTurn(){
+  if (gameOver) return;
+  if (gameState.turn !== 'b') return;
+  thinking = true;
+  updateStatus();
+  setTimeout(() => {
+    let move;
+    try { move = chooseAIMove(gameState, currentLevel); }
+    catch(err){ console.error(err); move = legalMoves(gameState)[0]; }
+    thinking = false;
+    if (!move){ checkGameEnd(); return; }
+    gameState = applyMove(gameState, move);
+    lastMove = move;
+    legalCache = legalMoves(gameState);
+    render();
+    checkGameEnd();
+    if (!gameOver) updateStatus();
+  }, 30);
+}
+
+function checkGameEnd(){
+  const moves = legalMoves(gameState);
+  if (moves.length === 0){
+    gameOver = true;
+    if (inCheck(gameState, gameState.turn)){
+      const winner = gameState.turn === 'w' ? 'Чёрные (ИИ)' : 'Белые (вы)';
+      statusEl.textContent = `МАТ! Победили ${winner}`;
+    } else {
+      statusEl.textContent = 'Пат — ничья';
+    }
+    statusEl.className = 'status over';
+    turnDotEl.classList.remove('thinking');
+  } else if (gameState.halfmove >= 100){
+    gameOver = true;
+    statusEl.textContent = 'Ничья по правилу 50 ходов';
+    statusEl.className = 'status over';
+    turnDotEl.classList.remove('thinking');
+  } else {
+    updateStatus();
+  }
+}
+
+document.getElementById('models').addEventListener('click', e => {
+  const btn = e.target.closest('.model-btn');
+  if (!btn) return;
+  currentLevel = parseInt(btn.dataset.level);
+  document.querySelectorAll('.model-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  if (!gameOver && !thinking) updateStatus();
+});
+
+document.getElementById('newGame').addEventListener('click', newGame);
+
+document.getElementById('undo').addEventListener('click', () => {
+  if (thinking || history.length === 0) return;
+  const steps = gameState.turn === 'w' ? 1 : 2;
+  for (let i=0;i<steps && history.length;i++){
+    const h = history.pop();
+    gameState = h.state;
+    lastMove = h.lastMove;
+  }
+  gameOver = false;
+  selected = -1;
+  legalCache = legalMoves(gameState);
+  render();
+  checkGameEnd();
+  if (!gameOver) updateStatus();
+});
+
+buildCoords();
+newGame();
+</script>
+</body>
+</html>
